@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  --color-navy-950: #0e1830;
+  --color-navy-900: #14213d;
+  --color-navy-800: #1e2f54;
+  --color-navy-700: #2b3f6b;
+
+  --color-brand-50: #eef3f9;
+  --color-brand-100: #dce6f2;
+  --color-brand-200: #b9cbe3;
+  --color-brand-500: #4a6a9b;
+  --color-brand-600: #3a5784;
+  --color-brand-700: #2f4769;
+
+  --color-accent-50: #fcf6e9;
+  --color-accent-500: #d4962c;
+  --color-accent-600: #b57b1a;
+
+  --color-surface: #f5f6f8;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-surface text-slate-800 antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  dialog::backdrop {
+    background: rgb(14 24 48 / 0.45);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

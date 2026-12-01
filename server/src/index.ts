@@ -1,0 +1,20 @@
+import { createApp } from './app.ts'
+import { loadConfig } from './config.ts'
+import { connect, migrate } from './db/connect.ts'
+
+const config = loadConfig()
+const db = await connect(config)
+const status = await migrate(db)
+console.log(`Өгөгдлийн сан: ${config.databaseUrl ? 'PostgreSQL' : `PGlite (${config.pgliteDir})`}, schema ${status === 'applied' ? 'үүслээ' : 'шинэчлэгдсэн'}.`)
+
+const server = createApp({ db, config }).listen(config.port, () => {
+  console.log(`ДТЯУС API: http://localhost:${config.port}/api/health`)
+})
+
+const shutdown = async () => {
+  server.close()
+  await db.close()
+  process.exit(0)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)
