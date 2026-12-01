@@ -6,7 +6,7 @@ import { HttpError } from '../lib/errors.ts'
 import type { LoginLimiter } from '../auth/loginLimiter.ts'
 import { asUser, requireAuth } from '../auth/middleware.ts'
 import { checkPassword, DUMMY_HASH, hashPassword, signToken } from '../auth/tokens.ts'
-import { changePasswordSchema, loginSchema, USER_COLUMNS } from './schemas.ts'
+import { changePasswordSchema, loginSchema, updateMeSchema, USER_COLUMNS } from './schemas.ts'
 
 export function authRouter(db: Database, config: Config, limiter: LoginLimiter): Router {
   const r = Router()
@@ -38,6 +38,18 @@ export function authRouter(db: Database, config: Config, limiter: LoginLimiter):
 
   r.get('/me', auth, async (req, res) => {
     const { rows } = await asUser(db, req, (q) => q.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user!.id]))
+    res.json({ user: rows[0] })
+  })
+
+  // Өөрийн нэр, утас, албан тушаалыг засна (эрх, имэйлийг энд өөрчлөхгүй)
+  r.patch('/me', auth, async (req, res) => {
+    const v = updateMeSchema.parse(req.body)
+    const keys = Object.keys(v) as (keyof typeof v)[]
+    const sets = keys.map((k, i) => `${k} = $${i + 1}`)
+    const params: unknown[] = [...keys.map((k) => v[k]), req.user!.id]
+    const { rows } = await asUser(db, req, (q) =>
+      q.query(`update users set ${sets.join(', ')} where id = $${params.length} returning ${USER_COLUMNS}`, params),
+    )
     res.json({ user: rows[0] })
   })
 

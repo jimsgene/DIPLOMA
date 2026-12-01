@@ -39,11 +39,15 @@ async function applyContext(q: Queryable, ctx: RequestContext) {
 // numeric → number, bigint → number (id-ууд Number.MAX_SAFE_INTEGER-ээс бага)
 const NUMERIC_OID = 1700
 const INT8_OID = 20
+// date → 'YYYY-MM-DD' хэвээр (JS Date болговол цагийн бүсээр нэг өдөр шилждэг)
+const DATE_OID = 1082
 
-export function createPgDatabase(connectionString: string): Database {
+/** connectionString өгөөгүй бол pg нь PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE-г уншина. */
+export function createPgDatabase(connectionString?: string): Database {
   pg.types.setTypeParser(NUMERIC_OID, (v) => (v === null ? null : parseFloat(v)))
   pg.types.setTypeParser(INT8_OID, (v) => (v === null ? null : Number(v)))
-  const pool = new pg.Pool({ connectionString })
+  pg.types.setTypeParser(DATE_OID, (v) => v)
+  const pool = new pg.Pool(connectionString ? { connectionString } : {})
   return {
     async tx(ctx, fn) {
       const client = await pool.connect()
@@ -72,6 +76,7 @@ export async function createPgliteDatabase(dataDir?: string): Promise<Database> 
     parsers: {
       [NUMERIC_OID]: (v: string) => parseFloat(v),
       [INT8_OID]: (v: string) => Number(v),
+      [DATE_OID]: (v: string) => v,
     },
   })
   return {

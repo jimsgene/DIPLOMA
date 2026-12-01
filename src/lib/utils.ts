@@ -77,3 +77,10 @@ export function downloadCsv(filename: string, rows: (string | number | null | un
   a.click()
   URL.revokeObjectURL(a.href)
 }
+
+/** Монгол үгийн илийн тийн ялгал (I үзлэг → I үзлэгийн, Жинхэнэ хамгаалалт → Жинхэнэ хамгаалалтын). */
+export function genitive(name: string): string {
+  const back = /[аоуы]/i.test(name.split(/\s+/).pop() ?? '')
+  if (name.endsWith('н')) return name + (back ? 'ы' : 'ий')
+  return name + (back ? 'ын' : 'ийн')
+}

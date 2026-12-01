@@ -2,7 +2,7 @@
 // Ажиллуулах: npm run test:schema
 // Онооны жишээ тоонууд нь тэнхимийн 2025-2026 I улирлын Excel-ийн нэргүй (хувийн мэдээлэлгүй) тоо.
 import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -48,13 +48,19 @@ const eq = (name, a, b) => (JSON.stringify(a) === JSON.stringify(b) ? ok(name) :
 try {
   await db.exec(readFileSync(join(here, 'schema.sql'), 'utf8'))
   ok('schema.sql алдаагүй үүслээ')
+  for (const f of readdirSync(join(here, 'migrations')).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort()) {
+    await db.exec(`begin;
+${readFileSync(join(here, 'migrations', f), 'utf8')}
+commit;`)
+    ok(`migration ${f} алдаагүй хэрэгжлээ`)
+  }
 } catch (e) {
   bad('schema.sql', e.message)
   console.log(out.join('\n'))
   process.exit(1)
 }
 const tables = await one(`select count(*)::int n from information_schema.tables where table_schema='public' and table_type='BASE TABLE'`)
-eq('18 хүснэгт үүссэн', tables.n, 18)
+eq('27 хүснэгт үүссэн (schema 18 + migration 002-ийн 5 + 003-ийн 4)', tables.n, 27)
 
 // ------------------------------------------------------------------ seed
 const user = async (email, role, name, code = null) =>
@@ -194,6 +200,20 @@ const tot = await one(`select total_points, max_points, missing_count from v_pro
 eq('нийт = 9.83 + 36.33 + 9.30 = 55.46 / 100, дутуу 3 milestone', [Number(tot.total_points), Number(tot.max_points), tot.missing_count], [55.46, 100, 3])
 const auditHash = await one(`select count(*)::int n from audit_log where coalesce(old_data,new_data) ? 'password_hash'`)
 eq('аудитад нууц үгийн hash хадгалагдахгүй', auditHash.n, 0)
+
+// ------------------------------------------------------------------ migration 002
+const S3 = await user('s3@test.mn', 'student', 'Оюутан 3', 'B21FA0003')
+await expectErr('багш бүртгэлийн маягт бөглөхгүй', () => q(`insert into registrations (academic_year_id, student_id, phone) values ($1,$2,'99112233')`, [YEAR, T1]), /Зөвхөн оюутан/)
+await expectErr('оюутныг удирдагчаар сонгохгүй', () => q(`insert into registrations (academic_year_id, student_id, phone, preferred_advisor_id) values ($1,$2,'99112233',$3)`, [YEAR, S3, S2]), /удирдагч багш/)
+await expectOk('оюутан төгсөгчийн бүртгэл бөглөнө', () => q(`insert into registrations (academic_year_id, student_id, phone, preferred_advisor_id) values ($1,$2,'99112233',$3)`, [YEAR, S3, T1]))
+await expectErr('нэг улиралд нэг л бүртгэл', () => q(`insert into registrations (academic_year_id, student_id, phone) values ($1,$2,'99112233')`, [YEAR, S3]), /registrations_uk|duplicate/)
+eq('багшийн шинэ сэдэв «proposed» төлөвтэй үүснэ',
+  (await one(`insert into topics (academic_year_id, thesis_type, title, proposed_by, status) values ($1,'development','Хэлэлцүүлэгт буй сэдэв',$2,'proposed') returning status`, [YEAR, T1])).status, 'proposed')
+const canView = async (u, r) => (await one(`select can_view_project($1,$2,$3) v`, [P.id, u, r])).v
+eq('төслийг гишүүн, удирдагч, эрхлэгч харна', [await canView(S1, 'student'), await canView(T1, 'advisor'), await canView(HEAD, 'head')], [true, true, true])
+eq('өөр оюутан төслийг харахгүй', await canView(S3, 'student'), false)
+await expectErr('хоосон feedback хадгалагдахгүй', () => q(`insert into submission_comments (submission_id, author_id, body) values ((select min(id) from submissions),$1,'  ')`, [T1]), /body_chk/)
+await expectErr('AI шалгалтын хувь 100-аас хэтрэхгүй', () => q(`insert into ai_checks (submission_id, engine, overall_percent) values ((select min(id) from submissions),'heuristic',120)`), /percent_chk/)
 
 console.log(out.join('\n'))
 console.log(`\nНийт: ${passed} амжилттай, ${failed} амжилтгүй`)

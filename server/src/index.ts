@@ -5,7 +5,7 @@ import { connect, migrate } from './db/connect.ts'
 const config = loadConfig()
 const db = await connect(config)
 const status = await migrate(db)
-console.log(`Өгөгдлийн сан: ${config.databaseUrl ? 'PostgreSQL' : `PGlite (${config.pgliteDir})`}, schema ${status === 'applied' ? 'үүслээ' : 'шинэчлэгдсэн'}.`)
+console.log(`Өгөгдлийн сан: ${config.usePostgres ? `PostgreSQL (${process.env.PGDATABASE ?? 'DATABASE_URL'})` : `PGlite (${config.pgliteDir})`}, schema ${status === 'applied' ? 'үүслээ' : 'шинэчлэгдсэн'}.`)
 
 const server = createApp({ db, config }).listen(config.port, () => {
   console.log(`ДТЯУС API: http://localhost:${config.port}/api/health`)

@@ -1,25 +1,61 @@
 @import 'tailwindcss';
 
+/* ------------------------------------------------------------------
+   ДТЯУС — дизайны систем
+   Санаа: эрдмийн сэтгүүлийн дулаан цаас + бэхэн хөх + кобальт үйлдэл + алтан тодотгол.
+   AI-тай холбоотой бүх зүйл ягаан-кобальт градиентаар ялгарна.
+   ------------------------------------------------------------------ */
 @theme {
-  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Golos Text Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Unbounded Variable', 'Golos Text Variable', system-ui, sans-serif;
 
-  --color-navy-950: #0e1830;
-  --color-navy-900: #14213d;
-  --color-navy-800: #1e2f54;
-  --color-navy-700: #2b3f6b;
+  /* Бэх (sidebar, гарчиг) */
+  --color-navy-950: #090d1c;
+  --color-navy-900: #10172e;
+  --color-navy-800: #1a2343;
+  --color-navy-700: #273158;
 
-  --color-brand-50: #eef3f9;
-  --color-brand-100: #dce6f2;
-  --color-brand-200: #b9cbe3;
-  --color-brand-500: #4a6a9b;
-  --color-brand-600: #3a5784;
-  --color-brand-700: #2f4769;
+  /* Кобальт — үндсэн үйлдэл */
+  --color-brand-50: #eef0fe;
+  --color-brand-100: #dfe3fd;
+  --color-brand-200: #bfc6fa;
+  --color-brand-300: #96a1f5;
+  --color-brand-500: #4a5bea;
+  --color-brand-600: #3445dc;
+  --color-brand-700: #2a37b8;
 
-  --color-accent-50: #fcf6e9;
-  --color-accent-500: #d4962c;
-  --color-accent-600: #b57b1a;
+  /* Алтан тодотгол */
+  --color-accent-50: #fdf6e7;
+  --color-accent-100: #fbe9c2;
+  --color-accent-400: #f5b94f;
+  --color-accent-500: #ec9f22;
+  --color-accent-600: #c97f0c;
 
-  --color-surface: #f5f6f8;
+  /* AI */
+  --color-ai-50: #f4effe;
+  --color-ai-100: #e9defd;
+  --color-ai-500: #7b4ff0;
+  --color-ai-600: #6638dc;
+
+  /* Цаас */
+  --color-surface: #f5f3ee;
+  --color-paper: #fbfaf7;
+  --color-line: #e6e1d7;
+
+  --shadow-card: 0 1px 0 rgb(16 23 46 / 0.04), 0 1px 3px rgb(16 23 46 / 0.06);
+  --shadow-lift: 0 1px 0 rgb(16 23 46 / 0.04), 0 12px 32px -12px rgb(16 23 46 / 0.22);
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 @layer base {
@@ -28,16 +64,49 @@
   }
   body {
     @apply bg-surface text-slate-800 antialiased;
-    font-feature-settings: 'cv11', 'ss01';
+    font-feature-settings: 'ss01', 'cv01';
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
   dialog::backdrop {
-    background: rgb(14 24 48 / 0.45);
+    background: rgb(9 13 28 / 0.5);
+    backdrop-filter: blur(2px);
+  }
+  ::selection {
+    background: var(--color-accent-100);
   }
 }
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Хоёр өнгийн нарийн торон дэвсгэр (нэвтрэх хуудас, hero) */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@utility bg-ai {
+  background-image: linear-gradient(120deg, var(--color-ai-500), var(--color-brand-600));
+}
+
+@utility text-ai {
+  background-image: linear-gradient(120deg, var(--color-ai-600), var(--color-brand-600));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

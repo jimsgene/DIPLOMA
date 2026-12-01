@@ -107,6 +107,15 @@ describe('UC1 нэвтрэх (FR-01)', () => {
     assert.equal(res.body.user.id, ids.adv)
   })
 
+  test('өөрийн нэр, утсыг засна; эрхийг /me-ээр өөрчилж чадахгүй', async () => {
+    const t = await tokenOf('adv')
+    const res = await request(app).patch('/api/auth/me').set('Authorization', `Bearer ${t}`).send({ full_name: 'Д. Болд', phone: '99112233', role: 'head' })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.user.full_name, 'Д. Болд')
+    assert.equal(res.body.user.phone, '99112233')
+    assert.equal(res.body.user.role, 'advisor')
+  })
+
   test('нууц үг солих: буруу одоогийн нууц үг → 400; зөв бол шинэ нууц үгээр нэвтэрнэ', async () => {
     const t = await tokenOf('adv')
     const bad = await request(app).post('/api/auth/password').set('Authorization', `Bearer ${t}`).send({ current_password: 'nope', new_password: 'NewPass-2026' })

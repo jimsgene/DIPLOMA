@@ -1,152 +1,297 @@
-// Өгөгдлийн сангийн schema-тай (supabase/migrations) нийцүүлсэн төрлүүд
+// Express API (server/) болон db/schema.sql, db/migrations-тэй нийцсэн төрлүүд
 
-export type AppRole = 'admin' | 'teacher' | 'student' | 'reviewer'
-export type TopicStatus = 'draft' | 'submitted' | 'revision_requested' | 'rejected' | 'approved'
-export type ThesisType = 'development' | 'analysis_design' | 'research' | 'innovation'
-export type RecordStatus = 'draft' | 'submitted'
-export type TopicDecision = 'approved' | 'rejected' | 'revision_requested'
-export type ComponentSource = 'manual' | 'review'
+export type AppRole = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary'
 
-export interface Profile {
-  id: string
+export interface User {
+  id: number
   email: string
   full_name: string
   role: AppRole
   student_code: string | null
   phone: string | null
   position: string | null
+  organization: string | null
+  degree?: string | null
+  office?: string | null
+  has_photo?: boolean
+  is_active: boolean
   created_at: string
   updated_at: string
 }
 
-export type ProfileLite = Pick<Profile, 'id' | 'full_name' | 'email' | 'role' | 'student_code' | 'position'>
+export type TopicStatus = 'proposed' | 'open' | 'taken' | 'closed'
+export type ProjectStatus = 'draft' | 'submitted' | 'revision_requested' | 'rejected' | 'approved'
+export type MilestoneCode = 'insp1' | 'insp2' | 'insp3' | 'pre_defense' | 'final_defense' | 'review'
+export type Verdict = 'met' | 'partial' | 'missing'
+export type AiStatus = 'pending' | 'running' | 'done' | 'failed'
 
-export interface ThesisProject {
-  id: string
-  student_id: string
-  title: string
-  description: string
-  problem_statement: string
-  objectives: string
-  methodology: string
-  expected_results: string
-  thesis_type: ThesisType
-  organization: string
-  academic_year: string
-  status: TopicStatus
-  admin_comment: string | null
-  submitted_at: string | null
-  decided_at: string | null
-  decided_by: string | null
-  supervisor_id: string | null
-  supervisor_assigned_at: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface ThesisWithPeople extends ThesisProject {
-  student: ProfileLite | null
-  supervisor: ProfileLite | null
-}
-
-export interface TopicDecisionRow {
-  id: string
-  project_id: string
-  decision: TopicDecision
-  comment: string | null
-  decided_by: string | null
-  created_at: string
-}
-
-export interface InspectionCriterion {
-  id: string
-  inspection_id: string
+export interface ThesisType {
+  code: string
   name: string
+  min_members: number
+  max_members: number
+}
+
+export interface Milestone {
+  id: number
+  code: MilestoneCode
+  name: string
+  sort_order: number
   max_score: number
-  sort_order: number
-}
-
-export interface Inspection {
-  id: string
-  name: string
-  description: string
-  sort_order: number
   start_date: string | null
   due_date: string | null
   is_open: boolean
-  inspection_criteria: InspectionCriterion[]
+  instructions: string
 }
 
-export interface EvaluationItem {
-  id: string
-  evaluation_id: string
-  criterion_id: string
-  score: number
-  comment: string
+export interface Meta {
+  year: { id: number; name: string; semester: number; start_date: string; end_date: string; registration_open: boolean } | null
+  thesis_types: ThesisType[]
+  advisors: { id: number; full_name: string; position: string | null; role: AppRole }[]
+  milestones: Milestone[]
+  ai_engine: 'claude' | 'heuristic'
 }
 
-export interface InspectionEvaluation {
-  id: string
-  project_id: string
-  inspection_id: string
-  evaluator_id: string | null
-  feedback: string
-  total_score: number
-  status: RecordStatus
-  evaluated_at: string | null
-  updated_at: string
-  inspection_evaluation_items?: EvaluationItem[]
-  evaluator?: Pick<Profile, 'id' | 'full_name'> | null
+export interface MemberRef {
+  id: number
+  full_name: string
+  student_code: string | null
+  email?: string
+  is_leader?: boolean
 }
 
-export interface ReviewerAssignment {
-  id: string
-  project_id: string
-  reviewer_id: string
-  due_date: string | null
+export interface Topic {
+  id: number
+  thesis_type: string
+  thesis_type_name: string
+  title: string
+  title_en: string | null
+  problem: string
+  objective: string
+  expected_result: string
+  direction: string
+  organization: string | null
+  status: TopicStatus
+  /** Зөвхөн багш, эрхлэгч, нарийн бичигт харагдана (Excel-ээс оруулсан) */
+  staff_only: boolean
+  /** Excel-д бичигдсэн сонгосон оюутны нэр */
+  selected_students: string
+  note: string
+  /** Зөвхөн оюутанд: энэ сэдэв минийх эсэх, өөр оюутан сонгосон эсэх */
+  is_mine?: boolean
+  is_taken?: boolean
+  proposed_by: number
+  proposed_by_name: string
+  proposed_by_role: AppRole
+  published_at: string | null
   created_at: string
-  reviewer?: ProfileLite | null
+  comment_count: number
+  project_id: number | null
+  project_status: ProjectStatus | null
+  members: MemberRef[]
 }
 
-export interface ReviewerReview {
-  id: string
-  assignment_id: string
-  significance: string
-  analysis: string
-  weaknesses: string
-  conclusion: string
-  score: number | null
-  status: RecordStatus
+export interface TopicComment {
+  id: number
+  body: string
+  created_at: string
+  author_id: number
+  author_name: string
+  author_role: AppRole
+  author_position?: string | null
+}
+
+export interface Project {
+  id: number
+  status: ProjectStatus
+  decision_comment: string | null
   submitted_at: string | null
-  updated_at: string
+  decided_at: string | null
+  advisor_id: number | null
+  advisor_name: string | null
+  topic_id: number
+  title: string
+  title_en: string | null
+  thesis_type: string
+  thesis_type_name: string
+  problem: string
+  objective: string
+  expected_result: string
+  direction: string
+  organization: string | null
+  proposed_by: number
+  proposed_by_name: string
+  proposed_by_role: AppRole
+  members: MemberRef[]
+  reviewer_id: number | null
+  reviewer_name: string | null
+  review_status: 'draft' | 'submitted' | null
+  review_due: string | null
+  total_points: number | null
+  max_points: number | null
+  missing_count: number | null
 }
 
-export interface ScoreComponent {
-  id: string
+export interface ProjectMilestoneRow {
+  milestone_id: number
+  code: MilestoneCode
+  name: string
+  sort_order: number
+  max_score: number
+  points: number | null
+  evaluator_count: number
+  due_date: string | null
+  is_open: boolean
+  submission_count: number
+  last_submitted_at: string | null
+  ai_percent: number | null
+}
+
+export interface StudentAssignment extends Milestone {
+  submission_id: number | null
+  version: number | null
+  file_name: string | null
+  submitted_at: string | null
+  is_late: boolean | null
+  ai_status: AiStatus | null
+  ai_percent: number | null
+  points: number | null
+  evaluator_count: number | null
+}
+
+export interface StaffAssignment extends Milestone {
+  project_count: number
+  submitted_count: number
+  graded_by_me: number
+  in_committee: boolean
+}
+
+export interface AiItem {
+  criterion_id: number
   name: string
   max_score: number
-  source: ComponentSource
+  percent: number
+  verdict: Verdict
+  evidence: string
+  suggestion: string
+}
+
+export interface AiCheck {
+  status: AiStatus
+  engine: 'claude' | 'heuristic'
+  model: string | null
+  overall_percent: number | null
+  summary: string
+  items: AiItem[]
+  error: string | null
+  completed_at: string | null
+}
+
+export interface Submission {
+  id: number
+  version: number
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  note: string | null
+  created_at: string
+  is_late: boolean | null
+  uploaded_by_name: string
+  ai: AiCheck | null
+}
+
+export interface Criterion {
+  id: number
+  name: string
+  description: string
+  max_score: number
   sort_order: number
+  thesis_type?: string
 }
 
-export interface ComponentScore {
-  id: string
-  project_id: string
-  component_id: string
-  score: number
-  comment: string
+export interface SubmissionComment {
+  id: number
+  submission_id: number
+  body: string
+  page: number | null
+  created_at: string
+  author_id: number
+  author_name: string
+  author_role: AppRole
 }
 
-export interface ScoreSummary {
-  project_id: string
-  student_id: string
-  supervisor_id: string | null
-  inspection_count: number
-  submitted_inspection_count: number
-  inspection_score: number
-  inspection_max: number
-  review_score: number
-  component_score: number
-  total_max: number
-  total_score: number
+export interface Evaluation {
+  id: number
+  evaluator_id: number
+  evaluator_name: string
+  evaluator_position: string | null
+  status: 'draft' | 'submitted'
+  feedback: string
+  submitted_at: string | null
+  updated_at: string
+  scores: { criterion_id: number; score: number; comment: string }[]
+}
+
+export interface WorkPageData {
+  project: { id: number; status: ProjectStatus; title: string; thesis_type_name: string; advisor_name: string | null; members: MemberRef[] }
+  milestone: Milestone & { thesis_type: string }
+  criteria: Criterion[]
+  submissions: Submission[]
+  comments: SubmissionComment[]
+  evaluations: Evaluation[]
+  points: { points: number | null; evaluator_count: number } | null
+  permissions: { can_submit: boolean; can_evaluate: boolean; can_comment: boolean }
+}
+
+export interface BoardRow {
+  project_id: number
+  title: string
+  thesis_type_name: string
+  advisor_name: string | null
+  is_my_student: boolean | null
+  members: string | null
+  submission_id: number | null
+  version: number | null
+  file_name: string | null
+  submitted_at: string | null
+  is_late: boolean | null
+  ai_status: AiStatus | null
+  ai_percent: number | null
+  my_evaluation_status: 'draft' | 'submitted' | null
+  can_evaluate: boolean
+  my_total: number | null
+  points: number | null
+  evaluator_count: number | null
+  comment_count: number
+}
+
+export interface Registration {
+  id: number
+  student_id: number
+  phone: string
+  thesis_type: string | null
+  thesis_type_name: string | null
+  organization: string
+  interests: string
+  skills: string
+  team_note: string
+  preferred_advisor_id: number | null
+  preferred_advisor_name: string | null
+  status: 'submitted' | 'confirmed' | 'returned'
+  staff_note: string | null
+  created_at: string
+  updated_at: string
+  student_name: string
+  student_code: string
+  student_email: string
+}
+
+export interface AppNotification {
+  id: number
+  kind: string
+  title: string
+  body: string
+  link: string | null
+  read_at: string | null
+  created_at: string
 }

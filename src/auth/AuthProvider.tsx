@@ -1,88 +1,66 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { isSupabaseConfigured, supabase } from '@/lib/supabase'
-import type { AppRole, Profile } from '@/lib/types'
+import { api, tokenStore, UNAUTHORIZED_EVENT } from '@/lib/http'
+import type { User } from '@/lib/types'
 
 interface AuthContextValue {
-  session: Session | null
-  profile: Profile | null
+  profile: User | null
   loading: boolean
-  profileError: string | null
+  /** /me ачаалахад гарсан алдаа (сервер ажиллахгүй гэх мэт) */
+  loadError: string | null
   signIn: (email: string, password: string) => Promise<void>
-  signOut: () => Promise<void>
+  signOut: () => void
   refreshProfile: () => Promise<void>
+  setProfile: (u: User) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [profileError, setProfileError] = useState<string | null>(null)
+  const [profile, setProfile] = useState<User | null>(null)
+  const [loading, setLoading] = useState(Boolean(tokenStore.get()))
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const loadProfile = useCallback(async (userId: string | undefined) => {
-    if (!userId) {
+  const refreshProfile = useCallback(async () => {
+    if (!tokenStore.get()) {
       setProfile(null)
       return
     }
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    if (error) {
-      setProfileError(error.message)
+    try {
+      const { user } = await api<{ user: User }>('/auth/me')
+      setProfile(user)
+      setLoadError(null)
+    } catch (err) {
       setProfile(null)
-    } else if (!data) {
-      setProfileError('Хэрэглэгчийн профайл олдсонгүй. Тэнхимийн администраторт хандана уу.')
-      setProfile(null)
-    } else {
-      setProfileError(null)
-      setProfile(data as Profile)
+      setLoadError(err instanceof Error ? err.message : String(err))
     }
   }, [])
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return
-      setSession(data.session)
-      await loadProfile(data.session?.user.id)
-      if (active) setLoading(false)
-    })
-    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s)
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
-        // Supabase callback дотор шууд await хийхгүй (deadlock-оос сэргийлнэ)
-        setTimeout(() => void loadProfile(s?.user.id), 0)
-      }
-    })
-    return () => {
-      active = false
-      sub.subscription.unsubscribe()
-    }
-  }, [loadProfile])
+    if (!tokenStore.get()) return
+    void refreshProfile().finally(() => setLoading(false))
+  }, [refreshProfile])
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) throw error
-      setSession(data.session)
-      await loadProfile(data.user?.id)
-    },
-    [loadProfile],
-  )
+  // Токен хүчингүй болбол (эрх өөрчлөгдсөн, идэвхгүй болсон) нэвтрэх хуудас руу буцаана
+  useEffect(() => {
+    const onUnauthorized = () => setProfile(null)
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+  }, [])
 
-  const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
-    setSession(null)
+  const signIn = useCallback(async (email: string, password: string) => {
+    const { token, user } = await api<{ token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } })
+    tokenStore.set(token)
+    setLoadError(null)
+    setProfile(user)
+  }, [])
+
+  const signOut = useCallback(() => {
+    tokenStore.clear()
     setProfile(null)
   }, [])
 
-  const refreshProfile = useCallback(() => loadProfile(session?.user.id), [loadProfile, session])
-
   return (
-    <AuthContext.Provider value={{ session, profile, loading, profileError, signIn, signOut, refreshProfile }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signOut, refreshProfile, setProfile }}>{children}</AuthContext.Provider>
   )
 }
 
@@ -92,16 +70,9 @@ export function useAuth() {
   return ctx
 }
 
-/** Нэвтэрсэн хэрэглэгчийн profile (хамгаалагдсан хуудсанд л ашиглана) */
-export function useProfile(): Profile {
+/** Нэвтэрсэн хэрэглэгч (хамгаалагдсан хуудсанд л ашиглана) */
+export function useProfile(): User {
   const { profile } = useAuth()
   if (!profile) throw new Error('Profile not loaded')
   return profile
-}
-
-export const HOME_BY_ROLE: Record<AppRole, string> = {
-  admin: '/admin',
-  teacher: '/teacher',
-  student: '/student',
-  reviewer: '/review',
 }

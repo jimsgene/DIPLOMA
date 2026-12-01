@@ -51,6 +51,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const fields: Record<string, string> = {}
     for (const issue of err.issues) fields[issue.path.join('.') || '_'] ??= issue.message
     httpErr = new HttpError(400, 'validation', 'Оруулсан мэдээллээ шалгана уу.', fields)
+  } else if (err && typeof err === 'object' && 'name' in err && err.name === 'MulterError') {
+    const code = (err as { code?: string }).code
+    httpErr =
+      code === 'LIMIT_FILE_SIZE'
+        ? new HttpError(413, 'file_too_large', 'Файлын хэмжээ 20 MB-аас хэтэрсэн байна.', { file: 'Файлын хэмжээ 20 MB-аас хэтэрсэн байна.' })
+        : new HttpError(400, 'upload', 'Файл илгээхэд алдаа гарлаа. Нэг файл сонгоно уу.')
   } else if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.parse.failed') {
     httpErr = new HttpError(400, 'bad_json', 'Хүсэлтийн өгөгдөл буруу байна.')
   } else if (err && typeof err === 'object') httpErr = fromPg(err as PgLikeError)

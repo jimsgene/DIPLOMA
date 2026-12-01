@@ -1,25 +1,25 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/auth/AuthProvider'
-import { HomeRedirect, RequireAuth, RequireRole } from '@/auth/guards'
+import { RequireAuth, RequireRole } from '@/auth/guards'
 import { AppLayout } from '@/components/AppLayout'
 import { ToastProvider } from '@/components/toast'
 import { Card, EmptyState } from '@/components/ui'
+import { MANAGER_ROLES, STAFF_ROLES, TEACHER_ROLES } from '@/lib/labels'
+import { MetaProvider } from '@/lib/meta'
 import { LoginPage } from '@/pages/LoginPage'
-import { SignupPage } from '@/pages/SignupPage'
+import { DashboardPage } from '@/pages/DashboardPage'
 import { ProfilePage } from '@/pages/ProfilePage'
-import { StudentDashboard } from '@/pages/student/StudentDashboard'
-import { TopicFormPage } from '@/pages/student/TopicFormPage'
-import { MyThesisPage } from '@/pages/student/MyThesisPage'
-import { AdminDashboard } from '@/pages/admin/AdminDashboard'
-import { TopicReviewPage } from '@/pages/admin/TopicReviewPage'
-import { ThesesPage } from '@/pages/admin/ThesesPage'
-import { InspectionsPage } from '@/pages/admin/InspectionsPage'
-import { ReportPage } from '@/pages/admin/ReportPage'
-import { UsersPage } from '@/pages/admin/UsersPage'
-import { TeacherDashboard, TeacherStudentsPage } from '@/pages/teacher/TeacherPages'
-import { EvaluationFormPage } from '@/pages/teacher/EvaluationFormPage'
-import { ReviewerDashboard, ReviewFormPage } from '@/pages/reviewer/ReviewerPages'
-import { ThesisDetailPage } from '@/pages/shared/ThesisDetailPage'
+import { UsersPage } from '@/pages/UsersPage'
+import { RegistrationPage, RegistrationsPage } from '@/pages/RegistrationPages'
+import { TopicDetailPage, TopicsPage } from '@/pages/TopicsPage'
+import { MyThesisPage, ProjectDetailPage, ProjectsPage } from '@/pages/ProjectPages'
+import { AssignmentsPage, BoardPage } from '@/pages/AssignmentsPage'
+import { WorkPage } from '@/pages/WorkPage'
+import { GradebookPage } from '@/pages/GradebookPage'
+import { ReviewFormPage, ReviewsPage } from '@/pages/ReviewPages'
+import { SettingsPage } from '@/pages/SettingsPage'
+import { ChannelPage } from '@/pages/ChannelPage'
+import { TeachersPage } from '@/pages/TeachersPage'
 
 function NotFoundPage() {
   return (
@@ -44,44 +44,41 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
             <Route element={<RequireAuth />}>
-              <Route element={<AppLayout />}>
-                <Route index element={<HomeRedirect />} />
+              <Route
+                element={
+                  <MetaProvider>
+                    <AppLayout />
+                  </MetaProvider>
+                }
+              >
+                <Route index element={<DashboardPage />} />
                 <Route path="profile" element={<ProfilePage />} />
-
+                <Route path="channel" element={<ChannelPage />} />
+                <Route path="teachers" element={<TeachersPage />} />
+                <Route path="topics" element={<TopicsPage />} />
+                <Route path="topics/:id" element={<TopicDetailPage />} />
+                <Route path="assignments" element={<AssignmentsPage />} />
+                <Route path="work/:projectId/:milestoneId" element={<WorkPage />} />
+                <Route path="projects/:id" element={<ProjectDetailPage />} />
                 <Route element={<RequireRole roles={['student']} />}>
-                  <Route path="student" element={<StudentDashboard />} />
-                  <Route path="student/topic" element={<TopicFormPage />} />
-                  <Route path="student/thesis" element={<MyThesisPage />} />
+                  <Route path="registration" element={<RegistrationPage />} />
+                  <Route path="my-thesis" element={<MyThesisPage />} />
                 </Route>
-
-                <Route element={<RequireRole roles={['admin']} />}>
-                  <Route path="admin" element={<AdminDashboard />} />
-                  <Route path="admin/topics" element={<TopicReviewPage />} />
-                  <Route path="admin/theses" element={<ThesesPage />} />
-                  <Route path="admin/theses/:id" element={<ThesisDetailPage />} />
-                  <Route path="admin/inspections" element={<InspectionsPage />} />
-                  <Route path="admin/report" element={<ReportPage />} />
-                  <Route path="admin/users" element={<UsersPage />} />
+                <Route element={<RequireRole roles={STAFF_ROLES} />}>
+                  <Route path="board/:milestoneId" element={<BoardPage />} />
+                  <Route path="projects" element={<ProjectsPage />} />
+                  <Route path="reviews" element={<ReviewsPage />} />
+                  <Route path="reviews/:projectId" element={<ReviewFormPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
                 </Route>
-
-                <Route element={<RequireRole roles={['teacher']} />}>
-                  <Route path="teacher" element={<TeacherDashboard />} />
-                  <Route path="teacher/students" element={<TeacherStudentsPage />} />
+                <Route element={<RequireRole roles={TEACHER_ROLES} />}>
+                  <Route path="registrations" element={<RegistrationsPage />} />
+                  <Route path="gradebook" element={<GradebookPage />} />
                 </Route>
-                <Route element={<RequireRole roles={['teacher', 'admin', 'reviewer']} />}>
-                  <Route path="teacher/theses/:id" element={<ThesisDetailPage />} />
+                <Route element={<RequireRole roles={MANAGER_ROLES} />}>
+                  <Route path="users" element={<UsersPage />} />
                 </Route>
-                <Route element={<RequireRole roles={['teacher', 'admin']} />}>
-                  <Route path="teacher/theses/:id/inspections/:inspectionId" element={<EvaluationFormPage />} />
-                </Route>
-
-                <Route element={<RequireRole roles={['reviewer', 'teacher', 'admin']} />}>
-                  <Route path="review" element={<ReviewerDashboard />} />
-                  <Route path="review/:assignmentId" element={<ReviewFormPage />} />
-                </Route>
-
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

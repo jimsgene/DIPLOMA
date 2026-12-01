@@ -1,42 +1,44 @@
-import type { AppRole, RecordStatus, ThesisType, TopicDecision, TopicStatus } from './types'
+import type { Tone } from '@/components/ui'
+import type { AppRole, ProjectStatus, TopicStatus, Verdict } from './types'
 
 export const ROLE_LABEL: Record<AppRole, string> = {
-  admin: 'Тэнхимийн администратор',
-  teacher: 'Багш / удирдагч',
   student: 'Оюутан',
+  advisor: 'Багш / удирдагч',
+  head: 'Тэнхимийн эрхлэгч',
   reviewer: 'Шүүмжлэгч',
+  secretary: 'Нарийн бичиг',
 }
 
-export const TOPIC_STATUS_LABEL: Record<TopicStatus, string> = {
-  draft: 'Ноорог',
-  submitted: 'Хянагдаж буй',
-  revision_requested: 'Засвар хүссэн',
-  rejected: 'Татгалзсан',
-  approved: 'Батлагдсан',
+export const ROLES: AppRole[] = ['student', 'advisor', 'reviewer', 'head', 'secretary']
+
+/** Хэрэглэгч удирдах эрхтэй эрхүүд (API-ийн /api/users) */
+export const MANAGER_ROLES: AppRole[] = ['head', 'secretary']
+export const STAFF_ROLES: AppRole[] = ['advisor', 'head', 'secretary', 'reviewer']
+export const TEACHER_ROLES: AppRole[] = ['advisor', 'head', 'secretary']
+
+export const TOPIC_STATUS: Record<TopicStatus, { label: string; tone: Tone }> = {
+  proposed: { label: 'Хэлэлцүүлэгт', tone: 'amber' },
+  open: { label: 'Сонгох боломжтой', tone: 'green' },
+  taken: { label: 'Сонгогдсон', tone: 'blue' },
+  closed: { label: 'Хаагдсан', tone: 'slate' },
 }
 
-export const THESIS_TYPE_LABEL: Record<ThesisType, string> = {
-  development: 'Системийн хөгжүүлэлт',
-  analysis_design: 'Системийн шинжилгээ ба зохиомж',
-  research: 'Судалгааны ажил',
-  innovation: 'Инновацийн судалгаа',
+export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: Tone }> = {
+  draft: { label: 'Ноорог', tone: 'slate' },
+  submitted: { label: 'Хянагдаж байна', tone: 'amber' },
+  revision_requested: { label: 'Засвар хүссэн', tone: 'red' },
+  rejected: { label: 'Татгалзсан', tone: 'red' },
+  approved: { label: 'Батлагдсан', tone: 'green' },
 }
 
-export const RECORD_STATUS_LABEL: Record<RecordStatus, string> = {
-  draft: 'Ноорог',
-  submitted: 'Илгээсэн',
+export const VERDICT: Record<Verdict, { label: string; tone: Tone; bar: 'green' | 'accent' | 'red' }> = {
+  met: { label: 'Хангасан', tone: 'green', bar: 'green' },
+  partial: { label: 'Хэсэгчлэн', tone: 'amber', bar: 'accent' },
+  missing: { label: 'Дутуу', tone: 'red', bar: 'red' },
 }
 
-export const DECISION_LABEL: Record<TopicDecision, string> = {
-  approved: 'Баталсан',
-  rejected: 'Татгалзсан',
-  revision_requested: 'Засвар хүссэн',
+export const REGISTRATION_STATUS: Record<'submitted' | 'confirmed' | 'returned', { label: string; tone: Tone }> = {
+  submitted: { label: 'Хүлээн авсан', tone: 'amber' },
+  confirmed: { label: 'Баталгаажсан', tone: 'green' },
+  returned: { label: 'Засвар хүссэн', tone: 'red' },
 }
-
-export const THESIS_FIELDS: { key: 'description' | 'problem_statement' | 'objectives' | 'methodology' | 'expected_results'; label: string; hint: string }[] = [
-  { key: 'description', label: 'Тайлбар', hint: 'Сэдвийн товч агуулга, юуг хийх гэж буйгаа 2–4 өгүүлбэрээр бичнэ үү.' },
-  { key: 'problem_statement', label: 'Асуудлын тодорхойлолт', hint: 'Байгууллагад тулгамдаж буй асуудал, түүний нотолгоо.' },
-  { key: 'objectives', label: 'Зорилго', hint: 'Төслийн зорилго ба гол зорилтууд.' },
-  { key: 'methodology', label: 'Арга зүй', hint: 'Судалгаа, хөгжүүлэлтийн арга, ашиглах технологи.' },
-  { key: 'expected_results', label: 'Хүлээгдэж буй үр дүн', hint: 'Төслийн төгсгөлд гарах бүтээгдэхүүн, баримт бичиг.' },
-]

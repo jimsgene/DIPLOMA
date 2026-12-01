@@ -6,11 +6,22 @@
 
 | Хэсэг | Төлөв | Шалгалт |
 |---|---|---|
-| Өгөгдлийн сангийн schema (`db/schema.sql`, 18 хүснэгт, view, trigger) | Бэлэн | `npm run test:schema` — 46/46 (PGlite) |
-| Express API суурь + UC1 (нэвтрэх, 5 эрх, хэрэглэгч удирдах) | Бэлэн | `npm run test:api` — 18/18, `npm run typecheck:api` |
-| React frontend (`src/`) | **Хуучин Supabase хувилбар** — API-д холбогдоогүй | `npm run build` |
-| `supabase/`, `scripts/seed.mjs`, `scripts/test-db.mjs` | Хуучин хувилбар; frontend шилжсэний дараа устгана | — |
-| Бодит PostgreSQL сервер дээр | **Туршаагүй** (зөвхөн PGlite) | — |
+| Schema (`db/schema.sql` + `db/migrations/002_workflow.sql`, `003_channel.sql`, 27 хүснэгт) | Бэлэн | `npm run test:schema` — 57/57 (PGlite) |
+| Express API: UC1–UC8 (нэвтрэлт, бүртгэл, сэдэв, төсөл, илгээмж, AI, үнэлгээ, дүн, шүүмж, тохиргоо, мэдэгдэл) | Бэлэн | `npm run test:api` — 45/45, `npm run typecheck:api` |
+| React UI (шинэ дизайн): бүх эрхийн хуудас | Бэлэн | `npm run build`; хөтөч дээр PostgreSQL 17-той шалгасан |
+| AI нийцлийн шалгалт | `heuristic` (анхдагч, сүлжээгүй) эсвэл `claude` (`ANTHROPIC_API_KEY`) | heuristic горимыг тестээр шалгасан; Claude горимыг түлхүүргүй тул ажиллуулж шалгаагүй |
+| `src/legacy/`, `supabase/`, `scripts/seed.mjs`, `scripts/test-db.mjs` | Хуучин Supabase хувилбар, build-д ордоггүй — устгаж болно | — |
+
+### Teams, Excel, Forms-ийг орлох урсгал
+
+| Хуучин | Систем дэх хэсэг | Маршрут |
+|---|---|---|
+| Google Forms (төгсөгчийн бүртгэл) | Оюутны маягт, тэнхимийн жагсаалт, баталгаажуулах, Excel-д татах | `/registration`, `/registrations` |
+| Excel (багш нарын сэдвийн жагсаалт) | Сэдвийн сан: багш санал болгоно → хэлэлцүүлэг (сэтгэгдэл) → тэнхим нийтэлнэ → оюутан сонгоно | `/topics`, `/topics/:id` |
+| Teams assignment | Үзлэг бүрийн даалгавар, файл илгээх (хувилбартай), AI нийцэл, feedback, рубрик оноо | `/assignments`, `/board/:id`, `/work/:projectId/:milestoneId` |
+| Teams channel, Facebook group | Үндсэн суваг: зөвхөн багш пост (мэдэгдэл / үзлэгийн даалгавар, хавсралт), оюутан постон дээрээс файл илгээж AI нийцлийг шууд харна, сэтгэгдэл, таалагдлаа | `/channel` |
+| Excel (дүнгийн нэгтгэл) | Төсөл × үе шат, шалгуур тус бүрийн хүснэгт (багш бүрээр), статистикийн самбар, өөрчлөлтийн түүх, .xlsx экспорт (Нэгтгэл + үзлэг бүрийн хуудас + Статистик) | `/gradebook` |
+| — | Үзлэгийн хугацаа, шалгуур (AI шаардлага), комисс | `/settings` |
 
 ## Ажиллуулах
 
@@ -19,24 +30,48 @@ npm install
 Copy-Item .env.example .env
 ```
 
-`.env`-д `JWT_SECRET` (32+ тэмдэгт), `SEED_DEMO_PASSWORD` (8+ тэмдэгт)-ийг бөглөнө. `DATABASE_URL` хоосон бол локал PGlite ашиглана (PostgreSQL суулгах шаардлагагүй).
+`.env`-д `JWT_SECRET` (32+ тэмдэгт), `SEED_DEMO_PASSWORD` (8+ тэмдэгт), PostgreSQL-ийн `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE`-ийг бөглөнө. PG хувьсагчууд хоосон бол локал PGlite ашиглана (PostgreSQL суулгах шаардлагагүй).
 
 ```powershell
+npm run api:db:create   # PGDATABASE-г үүсгэж schema хэрэгжүүлнэ (PostgreSQL-д нэг удаа)
 npm run api:seed
-npm run api:dev
-npm run dev
+npm run api:dev         # API: http://localhost:4000
+npm run dev             # Frontend: http://localhost:5173 (/api-г 4000 руу дамжуулна)
 ```
 
 Demo бүртгэлүүд: `secretary@example.com`, `head@example.com`, `advisor1..3@example.com`, `reviewer@example.com`, `student1..3@example.com` — нууц үг нь `.env` доторх `SEED_DEMO_PASSWORD`.
 
-## Дараагийн ажил (дарааллаар)
+## Бодит өгөгдөл оруулах
 
-1. **D2-09 — Frontend-ийг API-д холбох** (Г3)
-   - `src/lib/supabase.ts`-ийн оронд `fetch` + `Authorization: Bearer` толгойтой API client бичих; токеныг `localStorage`-д хадгалах.
-   - `src/auth/AuthProvider.tsx`: `supabase.auth` → `POST /api/auth/login`, `GET /api/auth/me`; 401 ирвэл гаргах.
-   - Эрхийн нэрс шинэчлэгдсэн: `admin` → `head`/`secretary`, `teacher` → `advisor` (`src/lib/types.ts`, `labels.ts`, `AppLayout.tsx`, `App.tsx`-ийн route).
-   - Хэрэглэгчийн хуудас (`src/pages/admin/UsersPage.tsx`) → `GET/POST/PATCH /api/users`.
-   - Оюутны өөрөө бүртгүүлэх (`SignupPage`)-ийг хасна: хэрэглэгчийг нарийн бичиг үүсгэнэ (UC1).
+Хувийн мэдээллийг repo-д хадгалахгүй; файлаа ажиллуулах үед л уншина.
+
+```powershell
+npm run api:import:teachers -- "C:\Users\<хэрэглэгч>\Downloads\ism-teachers.zip"
+```
+
+Имэйлээр давхардлыг шалгана (дахин ажиллуулахад профайлыг шинэчилнэ). Тэнхимийн эрхлэгч (order = 1) `head`, бусад нь `advisor` эрхтэй үүснэ. Шинэ бүртгэлд мэдэгдэхгүй санамсаргүй нууц үг өгдөг тул нарийн бичиг «Хэрэглэгчид → Нууц үг шинэчлэх»-ээр анхны нууц үгийг тохируулна. Зураг `UPLOAD_DIR/avatars`-д хуулагдана.
+
+### Багш нарын сэдвийн Excel (оюутны сонголттой)
+
+```powershell
+npm run api:import:topics -- "C:\Users\<хэрэглэгч>\Downloads\diplom.xlsx"
+```
+
+Идэвхтэй улиралд оруулна. Бүх сэдэв **зөвхөн багш, эрхлэгч, нарийн бичигт** харагдана (`topics.staff_only`); оюутан, шүүмжлэгч харахгүй. Сонгосон оюутантай мөр «Сонгогдсон», үгүй бол «Хэлэлцүүлэгт» төлөвтэй орно. Оюутны нэр `selected_students`-д текстээр хадгалагдана (оюутны бүртгэл орсны дараа төсөлтэй холбоно). Нэгтгэсэн (merged) нүдний үргэлжлэлийг өмнөх сэдэвт нэгтгэнэ; дахин ажиллуулахад шинэчилнэ. Тэнхим сэдвийг «Оюутнуудад нийтлэх» үед л staff_only арилна.
+
+### Demo өгөгдөл
+
+Бодит өгөгдөлтэй сан дээр `npm run api:seed`-ийг **ажиллуулахгүй** (demo сэдэв, төслийг дахин үүсгэнэ). Demo контентыг цэвэрлэх: `npm run api:clean-demo` (юу устахыг тоолно) → `npm run api:clean-demo -- --apply`. Demo бүртгэлүүд идэвхгүй болно; `secretary@example.com` жинхэнэ нарийн бичиг бүртгэгдэх хүртэл идэвхтэй үлдэнэ. 2026-12-01-нд локал санд хийгдсэн.
+
+## Дараагийн ажил (санал)
+
+1. Багшийн хугацаа, шалгуурыг 2026-2027 оны бодит хуваарьтай болгох (`/settings`). Demo seed-ийн огноо 2025-2026 онынх.
+2. Тэнхимийн зөвшөөрлөөр `AI_ENGINE=claude` асааж, бодит (нэргүй болгосон) материал дээр шалгах.
+3. Хамгаалалтын хуваарь (`schedule_slots`) UI, `src/legacy/` устгах.
+
+## Өмнөх тэмдэглэл
+
+1. **D2-09 — дууссан:** API client (`src/lib/http.ts`), нэвтрэлт, профайл, хэрэглэгч удирдах API-д холбогдсон. Эрхийн нэрс: `admin` → `head`/`secretary`, `teacher` → `advisor`. Цэс (`src/components/AppLayout.tsx` → `NAV`)-нд шинэ хуудсыг API бэлэн болох бүрт нэмнэ.
 2. **D3-03 — UC2–UC3 API**: сэдвийн сан, сонгох/санал болгох, `decide_project()`-ээр батлах, удирдагч оноох.
 3. **D4-01, D4-02 — UC4–UC6, UC8 API**: файл upload (≤20 MB), рубрикаар үнэлэх, шүүмж, Excel тайлан (`v_project_totals`).
 

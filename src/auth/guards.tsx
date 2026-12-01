@@ -1,40 +1,36 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useAuth, HOME_BY_ROLE } from './AuthProvider'
+import { useAuth } from './AuthProvider'
 import { Button, LoadingState, Notice } from '@/components/ui'
 import type { AppRole } from '@/lib/types'
 
 /** Нэвтрээгүй хэрэглэгчийг нэвтрэх хуудас руу шилжүүлнэ */
 export function RequireAuth() {
-  const { session, profile, loading, profileError, signOut } = useAuth()
+  const { profile, loading, loadError, signOut, refreshProfile } = useAuth()
   const location = useLocation()
   if (loading) return <LoadingState label="Нэвтрэлтийг шалгаж байна…" />
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  if (!profile) {
-    if (!profileError) return <LoadingState label="Профайл ачаалж байна…" />
+  if (!profile && loadError) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <Notice tone="red" title="Профайл ачаалж чадсангүй">
-          {profileError}
+        <Notice tone="red" title="Сервертэй холбогдож чадсангүй">
+          {loadError}
         </Notice>
-        <Button className="mt-4" variant="secondary" onClick={() => void signOut()}>
-          Гарах
-        </Button>
+        <div className="mt-4 flex gap-2">
+          <Button onClick={() => void refreshProfile()}>Дахин оролдох</Button>
+          <Button variant="secondary" onClick={signOut}>
+            Гарах
+          </Button>
+        </div>
       </div>
     )
   }
+  if (!profile) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return <Outlet />
 }
 
-/** Зөвхөн заасан эрхтэй хэрэглэгч нэвтрэх route. (Жинхэнэ хамгаалалт нь DB-ийн RLS.) */
+/** Зөвхөн заасан эрхтэй хэрэглэгч нэвтрэх route. (Жинхэнэ хамгаалалт нь API-ийн эрхийн шалгалт.) */
 export function RequireRole({ roles }: { roles: AppRole[] }) {
   const { profile } = useAuth()
   if (!profile) return null
-  if (!roles.includes(profile.role)) return <Navigate to={HOME_BY_ROLE[profile.role]} replace />
+  if (!roles.includes(profile.role)) return <Navigate to="/" replace />
   return <Outlet />
-}
-
-export function HomeRedirect() {
-  const { profile } = useAuth()
-  if (!profile) return null
-  return <Navigate to={HOME_BY_ROLE[profile.role]} replace />
 }
