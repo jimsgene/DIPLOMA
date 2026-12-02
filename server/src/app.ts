@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -15,18 +17,29 @@ import { channelRouter } from './routes/channel.ts'
 import { reportsRouter } from './routes/reports.ts'
 import { processRouter } from './routes/process.ts'
 import { createAiQueue, type AiQueue } from './ai/analyze.ts'
+import { microsoftRouter } from './routes/microsoft.ts'
+import { createMicrosoftAuth, type MicrosoftAuth } from './lib/m365.ts'
 
 export interface AppDeps {
   db: Database
   config: Config
   limiter?: LoginLimiter
   ai?: AiQueue
+  /** Microsoft 365 нэвтрэлт (тестэд хуурамчаар орлуулна); null — идэвхгүй */
+  microsoft?: MicrosoftAuth | null
 }
 
-export function createApp({ db, config, limiter = createLoginLimiter(), ai = createAiQueue(db, config) }: AppDeps) {
+export function createApp({ db, config, limiter = createLoginLimiter(), ai = createAiQueue(db, config), microsoft = createMicrosoftAuth(config) }: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
-  app.use(helmet())
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        // Илгээсэн PDF-ийг blob: URL-аар iframe-д, зургийг blob:-оор харуулна
+        directives: { 'img-src': ["'self'", 'data:', 'blob:'], 'frame-src': ["'self'", 'blob:'], 'object-src': ["'none'"] },
+      },
+    }),
+  )
   app.use(cors({ origin: config.corsOrigin }))
   app.use(express.json({ limit: '1mb' }))
 
@@ -34,6 +47,7 @@ export function createApp({ db, config, limiter = createLoginLimiter(), ai = cre
     res.json({ status: 'ok' })
   })
   app.use('/api/auth', authRouter(db, config, limiter))
+  app.use('/api/auth', microsoftRouter(db, config, microsoft))
   app.use('/api/users', usersRouter(db, config))
   app.use('/api', metaRouter(db, config))
   app.use('/api', topicsRouter(db, config))
@@ -42,6 +56,13 @@ export function createApp({ db, config, limiter = createLoginLimiter(), ai = cre
   app.use('/api', channelRouter(db, config))
   app.use('/api', reportsRouter(db, config))
   app.use('/api', processRouter(db, config))
+
+  // Cloud-д нэг сервер: бэлэн frontend (npm run build → dist/)-ийг энэ API өөрөө дамжуулна
+  if (config.webDir && existsSync(join(config.webDir, 'index.html'))) {
+    const webDir = config.webDir
+    app.use(express.static(webDir, { index: false, maxAge: '1h' }))
+    app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(join(webDir, 'index.html')))
+  }
 
   app.use(notFoundHandler)
   app.use(errorHandler)

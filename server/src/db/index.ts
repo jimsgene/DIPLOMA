@@ -47,7 +47,9 @@ export function createPgDatabase(connectionString?: string): Database {
   pg.types.setTypeParser(NUMERIC_OID, (v) => (v === null ? null : parseFloat(v)))
   pg.types.setTypeParser(INT8_OID, (v) => (v === null ? null : Number(v)))
   pg.types.setTypeParser(DATE_OID, (v) => v)
-  const pool = new pg.Pool(connectionString ? { connectionString } : {})
+  // SSL: DATABASE_URL-д ?sslmode=require эсвэл PGSSLMODE=require (Azure PostgreSQL)
+  const max = Number(process.env.PG_POOL_MAX ?? 10)
+  const pool = new pg.Pool(connectionString ? { connectionString, max } : { max })
   return {
     async tx(ctx, fn) {
       const client = await pool.connect()

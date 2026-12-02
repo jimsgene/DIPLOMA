@@ -2,7 +2,7 @@
 // Нээлттэй үе шатны хугацаа 3 ба 1 хоногийн дараа дуусах үед материалаа илгээгээгүй оюутанд нэг удаа мэдэгдэнэ.
 // Имэйл тохируулсны дараа ижил газраас имэйл илгээнэ.
 import type { Database } from '../db/index.ts'
-import { genitive } from './access.ts'
+import { enqueueEmail, genitive } from './access.ts'
 
 const THRESHOLDS = [3, 1] as const
 
@@ -26,10 +26,10 @@ export async function runReminders(db: Database, today = new Date()): Promise<nu
       )
       for (const r of rows) {
         await q.query(`insert into reminder_log (milestone_id, user_id, days_before) values ($1, $2, $3) on conflict do nothing`, [r.milestone_id, r.student_id, days])
-        await q.query(
-          `insert into notifications (user_id, kind, title, link) values ($1, 'reminder', $2, $3)`,
-          [r.student_id, `${genitive(r.name)} материал илгээх хугацаа ${days === 1 ? 'маргааш' : `${days} хоногийн дараа`} дуусна`, `/work/${r.project_id}/${r.milestone_id}`],
-        )
+        const title = `${genitive(r.name)} материал илгээх хугацаа ${days === 1 ? 'маргааш' : `${days} хоногийн дараа`} дуусна`
+        const link = `/work/${r.project_id}/${r.milestone_id}`
+        await q.query(`insert into notifications (user_id, kind, title, link) values ($1, 'reminder', $2, $3)`, [r.student_id, title, link])
+        await enqueueEmail(q, [r.student_id], { kind: 'reminder', title, link })
         sent++
       }
     }

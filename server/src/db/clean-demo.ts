@@ -7,9 +7,8 @@
 // Үлдээнэ: хэрэглэгчийн мөрүүд (аудитын түүх тэдгээрийг заадаг) — оронд нь идэвхгүй болгоно;
 //          secretary@example.com — жинхэнэ нарийн бичиг бүртгэгдэх хүртэл системийг удирдах цорын ганц бүртгэл;
 //          үзлэг, шалгуур, Excel-ээс оруулсан сэдэв, жинхэнэ багш, оюутны бүртгэл.
-import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { loadConfig } from '../config.ts'
+import { getStorage } from '../lib/storage.ts'
 import { connect } from './connect.ts'
 
 const apply = process.argv.includes('--apply')
@@ -69,7 +68,7 @@ const result = await db.tx({ userId: null, role: 'secretary' }, async (q) => {
 })
 
 if (apply) {
-  for (const key of result.files) await rm(join(config.uploadDir, key), { force: true })
+  for (const key of result.files) await getStorage(config).remove(key)
 }
 console.log(apply ? 'Устгасан:' : 'Устгагдах (dry run — устгахын тулд --apply):')
 for (const [k, v] of Object.entries(result.summary)) console.log(`  ${k}: ${v}`)

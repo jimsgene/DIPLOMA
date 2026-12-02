@@ -7,11 +7,12 @@
 // * Хувийн мэдээллийг repo-д хадгалахгүй; зураг UPLOAD_DIR/avatars-д (git-д орохгүй) хуулагдана.
 import { randomBytes } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
 import { z } from 'zod'
 import { loadConfig } from '../config.ts'
+import { getStorage } from '../lib/storage.ts'
 import { hashPassword } from '../auth/tokens.ts'
 import { connect, migrate } from './connect.ts'
 
@@ -60,7 +61,7 @@ const teachers = z.array(teacherSchema).parse(Array.isArray(parsed) ? parsed : p
 const config = loadConfig()
 const db = await connect(config)
 await migrate(db)
-await mkdir(join(config.uploadDir, 'avatars'), { recursive: true })
+const storage = getStorage(config)
 
 let created = 0
 let updated = 0
@@ -74,7 +75,7 @@ for (const t of teachers.sort((a, b) => a.order - b.order)) {
     const isPng = img && img.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
     if (img && (isJpeg || isPng) && img.length < 5 * 1024 * 1024) {
       photoKey = `avatars/${t.id}.${isPng ? 'png' : 'jpg'}`
-      await writeFile(join(config.uploadDir, photoKey), img)
+      await storage.put(photoKey, img, isPng ? 'image/png' : 'image/jpeg')
       photos++
     }
   }

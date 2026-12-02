@@ -1,10 +1,9 @@
 // Нийтлэг лавлах: идэвхтэй улирал, үзлэгүүд, дипломын төрөл, багш нар; мэдэгдэл; төгсөгчийн бүртгэл (Forms-ийн оронд)
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Database } from '../db/index.ts'
+import { getStorage } from '../lib/storage.ts'
 import { asUser, requireAuth, requireRole } from '../auth/middleware.ts'
 import { activeYear, isManager, managerIds, notify } from '../lib/access.ts'
 import { forbidden, HttpError, notFound } from '../lib/errors.ts'
@@ -84,7 +83,7 @@ export function metaRouter(db: Database, config: Config): Router {
     const id = idParam.parse(req.params.id)
     const key = await asUser(db, req, async (q) => (await q.query<{ photo_key: string | null }>(`select photo_key from users where id = $1`, [id])).rows[0]?.photo_key)
     if (!key) throw notFound('Зураг алга.')
-    const buffer = await readFile(join(config.uploadDir, key)).catch(() => {
+    const buffer = await getStorage(config).get(key).catch(() => {
       throw notFound('Зураг серверт олдсонгүй.')
     })
     res.setHeader('Content-Type', key.endsWith('.png') ? 'image/png' : 'image/jpeg')

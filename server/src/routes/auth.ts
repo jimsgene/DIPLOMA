@@ -9,7 +9,7 @@ import { checkPassword, DUMMY_HASH, hashPassword, signToken } from '../auth/toke
 import { changePasswordSchema, loginSchema, updateMeSchema, USER_COLUMNS } from './schemas.ts'
 
 // Төгсөлтийн нарийн бичгээр томилогдсон багшийн ажиллах эрх
-const ME_COLUMNS = `${USER_COLUMNS},
+export const ME_COLUMNS = `${USER_COLUMNS},
   (select case when users.role = 'advisor' then 'secretary' else users.role::text end
      from academic_years y where y.is_active and y.secretary_id = users.id) as acting_role`
 

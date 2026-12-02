@@ -84,6 +84,16 @@ npm run api:import:topics -- "C:\Users\<хэрэглэгч>\Downloads\diplom.xls
 
 Бодит өгөгдөлтэй сан дээр `npm run api:seed`-ийг **ажиллуулахгүй** (demo сэдэв, төслийг дахин үүсгэнэ). Demo контентыг цэвэрлэх: `npm run api:clean-demo` (юу устахыг тоолно) → `npm run api:clean-demo -- --apply`. Demo бүртгэлүүд идэвхгүй болно; `secretary@example.com` жинхэнэ нарийн бичиг бүртгэгдэх хүртэл идэвхтэй үлдэнэ. 2026-12-01-нд локал санд хийгдсэн.
 
+## Microsoft 365, имэйл, cloud (migration 009, 2026-12-03)
+
+Код бэлэн, `.env`-ээр асна — алхам алхмаар: [CLOUD_SETUP.md](CLOUD_SETUP.md).
+
+- **Нэвтрэлт:** `server/src/lib/m365.ts`, `server/src/routes/microsoft.ts` — `/api/auth/providers`, `/microsoft/start` → `/callback` → `/exchange`. Зөвхөн СЭЗИС-ийн tenant, `@ufe.edu.mn`, системд бүртгэлтэй идэвхтэй хэрэглэгч. `users.ms_oid` холбогдоно. Нууц үгээр нэвтрэх хэвээр.
+- **Имэйл:** `notify()` чухал төрлийг `email_outbox`-д нэмнэ → `server/src/lib/mailer.ts` минут тутам Microsoft Graph-аар илгээнэ (`MAIL_PROVIDER=graph|log`).
+- **Файл:** `server/src/lib/storage.ts` — `local` эсвэл `azure` (Blob). Хуулах: `npm run api:storage:upload -- --apply`.
+- **Cloud DB:** `DATABASE_URL=...?sslmode=require`, `PG_POOL_MAX`. Нэг сервероор байршуулах: `npm run build` + `SERVE_WEB=1`.
+- Тест: `server/test/m365.test.ts` (Microsoft-ыг хуурамч клиентээр).
+
 ## Дараагийн ажил (санал)
 
 1. Багшийн хугацаа, шалгуурыг 2026-2027 оны бодит хуваарьтай болгох (`/settings`). Demo seed-ийн огноо 2025-2026 онынх.

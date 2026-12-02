@@ -48,6 +48,21 @@ export async function notify(
      select unnest($1::bigint[]), $2, $3, $4, $5`,
     [ids, n.kind, n.title, n.body ?? '', n.link ?? null],
   )
+  if (EMAIL_KINDS.has(n.kind)) await enqueueEmail(q, ids, n)
+}
+
+/** Имэйлээр давхар очих мэдэгдлийн төрөл (сэтгэгдэл, таалагдлаа зэргийг имэйлээр явуулахгүй) */
+export const EMAIL_KINDS = new Set(['reminder', 'decision', 'grades', 'schedule', 'pre_defense', 'review', 'secretary', 'plan', 'grade', 'registration'])
+
+/** Имэйлийн дараалалд нэмнэ; илгээгч (server/src/lib/mailer.ts) тусад нь ажиллана. Зохиомол @example.com хаягт явуулахгүй. */
+export async function enqueueEmail(q: Queryable, userIds: number[], n: { kind: string; title: string; body?: string; link?: string }) {
+  await q.query(
+    `insert into email_outbox (user_id, to_email, kind, subject, body_html)
+     select u.id, u.email, $2, $3, $4
+       from users u
+      where u.id = any($1::bigint[]) and u.is_active and lower(u.email) not like '%@example.com'`,
+    [userIds, n.kind, n.title, JSON.stringify({ body: n.body ?? '', link: n.link ?? null })],
+  )
 }
 
 export async function projectMemberIds(q: Queryable, projectId: number): Promise<number[]> {

@@ -1,13 +1,12 @@
 // Үндсэн суваг: багш нарын мэдэгдэл, үзлэгийн даалгаврын пост, хавсралт, сэтгэгдэл, таалагдлаа
 // (Teams channel, Facebook group-ийн оронд). Оюутны файл нь /projects/:id/milestones/:mid/submissions-ээр орж AI-аар шалгагдана.
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Database, Queryable } from '../db/index.ts'
+import { getStorage } from '../lib/storage.ts'
 import { sniffMime } from '../ai/extract.ts'
 import { asUser, requireAuth, requireRole } from '../auth/middleware.ts'
 import { activeYear, isManager, notify } from '../lib/access.ts'
@@ -125,8 +124,7 @@ export function channelRouter(db: Database, config: Config): Router {
       if (!mime) throw new HttpError(400, 'validation', `«${fileName}»: зөвхөн PDF, DOCX, PPTX, XLSX файл хавсаргана.`, { files: 'Зөвхөн PDF, DOCX, PPTX, XLSX.' })
       return { f, fileName, mime, key: `posts/${randomUUID()}.${fileName.toLowerCase().split('.').pop()}` }
     })
-    if (prepared.length) await mkdir(join(config.uploadDir, 'posts'), { recursive: true })
-    for (const p of prepared) await writeFile(join(config.uploadDir, p.key), p.f.buffer)
+    for (const p of prepared) await getStorage(config).put(p.key, p.f.buffer, p.mime)
 
     const id = await asUser(db, req, async (q) => {
       const year = await activeYear(q)
@@ -244,7 +242,7 @@ export function channelRouter(db: Database, config: Config): Router {
       if (!rows[0]) throw notFound('Файл олдсонгүй.')
       return rows[0]
     })
-    const buffer = await readFile(join(config.uploadDir, f.storage_key)).catch(() => {
+    const buffer = await getStorage(config).get(f.storage_key).catch(() => {
       throw notFound('Файл серверт олдсонгүй.')
     })
     res.setHeader('Content-Type', f.mime_type)

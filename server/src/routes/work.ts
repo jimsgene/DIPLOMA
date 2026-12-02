@@ -1,13 +1,12 @@
 // UC4–UC5: үзлэг бүрийн даалгавар (Teams assignment), материал илгээх, AI шалгалт, feedback, рубрикаар үнэлэх
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Database, Queryable } from '../db/index.ts'
 import type { AiQueue } from '../ai/analyze.ts'
+import { getStorage } from '../lib/storage.ts'
 import { sniffMime } from '../ai/extract.ts'
 import { asUser, requireAuth, requireRole } from '../auth/middleware.ts'
 import { activeYear, assertCanViewProject, genitive, isStaff, notify, projectMemberIds } from '../lib/access.ts'
@@ -252,8 +251,7 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
     const note = z.string().trim().max(2000).optional().parse(req.body?.note) || null
     const ext = fileName.toLowerCase().split('.').pop()
     const storageKey = `${projectId}/${milestoneId}/${randomUUID()}.${ext}`
-    await mkdir(join(config.uploadDir, `${projectId}/${milestoneId}`), { recursive: true })
-    await writeFile(join(config.uploadDir, storageKey), file.buffer)
+    await getStorage(config).put(storageKey, file.buffer, mime)
 
     const row = await asUser(db, req, async (q) => {
       const m = await milestoneOf(q, projectId, milestoneId)
@@ -289,7 +287,7 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
       await assertCanViewProject(q, req, s.project_id)
       return s
     })
-    const buffer = await readFile(join(config.uploadDir, s.storage_key)).catch(() => {
+    const buffer = await getStorage(config).get(s.storage_key).catch(() => {
       throw notFound('Файл серверт олдсонгүй.')
     })
     res.setHeader('Content-Type', s.mime_type)

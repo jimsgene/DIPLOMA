@@ -1,10 +1,34 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, GraduationCap, Sparkles } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button, Field, Input, Notice } from '@/components/ui'
-import { fieldErrors } from '@/lib/http'
+import { api, fieldErrors } from '@/lib/http'
 import { errorMessage } from '@/lib/utils'
+
+// Сервер /login#ms_error=... гэж буцаадаг алдааны тайлбар
+const MS_ERRORS: Record<string, string> = {
+  disabled: 'Microsoft 365-аар нэвтрэх тохиргоо хараахан хийгдээгүй байна. Имэйл, нууц үгээрээ нэвтэрнэ үү.',
+  denied: 'Microsoft-ын нэвтрэлтийг цуцаллаа.',
+  state: 'Нэвтрэх хугацаа дууссан байна. Дахин оролдоно уу.',
+  tenant: 'Зөвхөн СЭЗИС-ийн Microsoft 365 бүртгэлээр нэвтэрнэ.',
+  domain: 'Зөвхөн сургуулийн (@ufe.edu.mn) имэйлээр нэвтэрнэ.',
+  not_registered: 'Таны сургуулийн имэйл системд бүртгэлгүй байна. Тэнхимийн нарийн бичигт хандана уу.',
+  mismatch: 'Энэ бүртгэл өөр Microsoft бүртгэлтэй холбогдсон байна. Тэнхимийн нарийн бичигт хандана уу.',
+  inactive: 'Таны бүртгэл идэвхгүй байна. Тэнхимийн нарийн бичигт хандана уу.',
+  failed: 'Microsoft-оор нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.',
+}
+
+function MicrosoftLogo() {
+  return (
+    <svg viewBox="0 0 21 21" className="size-4" aria-hidden>
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  )
+}
 
 const STAGES = ['Бүртгэл', 'Сэдэв', 'I үзлэг', 'II үзлэг', 'III үзлэг', 'Урьдчилсан', 'Хамгаалалт']
 
@@ -75,7 +99,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
 }
 
 export function LoginPage() {
-  const { profile, signIn, loading } = useAuth()
+  const { profile, signIn, signInWithMicrosoft, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -83,6 +107,35 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
+  const [microsoft, setMicrosoft] = useState(false)
+  const [msBusy, setMsBusy] = useState(false)
+  const handled = useRef(false)
+
+  useEffect(() => {
+    api<{ microsoft: boolean }>('/auth/providers')
+      .then((p) => setMicrosoft(p.microsoft))
+      .catch(() => setMicrosoft(false))
+  }, [])
+
+  // Microsoft-оос буцаж ирэхэд: #ms=<нэг удаагийн код> эсвэл #ms_error=<шалтгаан>
+  useEffect(() => {
+    if (handled.current) return
+    const hash = new URLSearchParams(window.location.hash.slice(1))
+    const code = hash.get('ms')
+    const msError = hash.get('ms_error')
+    if (!code && !msError) return
+    handled.current = true
+    window.history.replaceState(null, '', window.location.pathname)
+    if (msError) {
+      setError(MS_ERRORS[msError] ?? MS_ERRORS.failed)
+      return
+    }
+    setMsBusy(true)
+    signInWithMicrosoft(code!)
+      .then(() => navigate('/', { replace: true }))
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => setMsBusy(false))
+  }, [signInWithMicrosoft, navigate])
 
   if (!loading && profile) {
     const from = (location.state as { from?: string } | null)?.from
@@ -110,7 +163,32 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Системд нэвтрэх" subtitle="Тэнхимээс олгосон имэйл, нууц үгээ ашиглан нэвтэрнэ үү.">
+    <AuthShell
+      title="Системд нэвтрэх"
+      subtitle={microsoft ? 'Сургуулийн Microsoft 365 бүртгэлээрээ, эсвэл тэнхимээс олгосон нууц үгээр нэвтэрнэ үү.' : 'Тэнхимээс олгосон имэйл, нууц үгээ ашиглан нэвтэрнэ үү.'}
+    >
+      {microsoft && (
+        <>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            loading={msBusy}
+            icon={<MicrosoftLogo />}
+            onClick={() => {
+              setMsBusy(true)
+              window.location.assign('/api/auth/microsoft/start')
+            }}
+          >
+            Microsoft 365-аар нэвтрэх
+          </Button>
+          <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-line" />
+            эсвэл нууц үгээр
+            <span className="h-px flex-1 bg-line" />
+          </div>
+        </>
+      )}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label="Имэйл хаяг" required error={fields.email}>
           {(id) => (

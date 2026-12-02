@@ -2,12 +2,11 @@
 //  * claude    — Claude API (PDF-ийг диаграм, хүснэгттэй нь шууд уншина). ANTHROPIC_API_KEY шаардлагатай.
 //  * heuristic — сүлжээгүй, түлхүүр үгийн хамрах хүрээгээр тооцох локал шалгалт.
 // Аль ч тохиолдолд үр дүн нь багшийн дүнг орлохгүй, урьдчилсан зөвлөмж.
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Database, Queryable } from '../db/index.ts'
+import { getStorage } from '../lib/storage.ts'
 import { extractText } from './extract.ts'
 
 const SYSTEM_CTX = { userId: null, role: 'secretary' as const }
@@ -349,7 +348,7 @@ export async function runAiCheck(db: Database, config: Config, submissionId: num
       }
       if (config.aiEngine !== 'claude') throw new Error('Гүнзгий AI шалгалт тохируулаагүй байна (ANTHROPIC_API_KEY). Скриптийн шалгалтын үр дүнг ашиглана уу.')
     }
-    const buffer = await readFile(join(config.uploadDir, ctx.submission.storage_key))
+    const buffer = await getStorage(config).get(ctx.submission.storage_key)
     const { text, pages } = await extractText(buffer, ctx.submission.mime_type)
     await save(kind === 'deep' ? await claudeCheck(ctx, text, config) : heuristicCheck(text, ctx.criteria, pages))
   } catch (err) {

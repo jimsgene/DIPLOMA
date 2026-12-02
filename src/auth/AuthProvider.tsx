@@ -13,6 +13,7 @@ interface AuthContextValue {
   /** /me ачаалахад гарсан алдаа (сервер ажиллахгүй гэх мэт) */
   loadError: string | null
   signIn: (email: string, password: string) => Promise<void>
+  signInWithMicrosoft: (code: string) => Promise<void>
   signOut: () => void
   refreshProfile: () => Promise<void>
   setProfile: (u: User) => void
@@ -59,13 +60,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(withActingRole(user))
   }, [])
 
+  // Microsoft 365-аар нэвтэрсний дараа сервер өгсөн нэг удаагийн кодыг токеноор солино
+  const signInWithMicrosoft = useCallback(async (code: string) => {
+    const { token, user } = await api<{ token: string; user: User }>('/auth/microsoft/exchange', { method: 'POST', body: { code } })
+    tokenStore.set(token)
+    setLoadError(null)
+    setProfile(withActingRole(user))
+  }, [])
+
   const signOut = useCallback(() => {
     tokenStore.clear()
     setProfile(null)
   }, [])
 
   return (
-    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signInWithMicrosoft, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
   )
 }
 
