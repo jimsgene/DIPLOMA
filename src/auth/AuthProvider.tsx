@@ -2,6 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, tokenStore, UNAUTHORIZED_EVENT } from '@/lib/http'
 import type { User } from '@/lib/types'
 
+/** Төгсөлтийн нарийн бичгээр томилогдсон багш нарийн бичгийн эрхээр ажиллана (base_role-д жинхэнэ эрх үлдэнэ). */
+function withActingRole(u: User): User {
+  return u.acting_role ? { ...u, base_role: u.role, role: u.acting_role } : { ...u, base_role: u.role }
+}
+
 interface AuthContextValue {
   profile: User | null
   loading: boolean
@@ -27,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const { user } = await api<{ user: User }>('/auth/me')
-      setProfile(user)
+      setProfile(withActingRole(user))
       setLoadError(null)
     } catch (err) {
       setProfile(null)
@@ -51,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { token, user } = await api<{ token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } })
     tokenStore.set(token)
     setLoadError(null)
-    setProfile(user)
+    setProfile(withActingRole(user))
   }, [])
 
   const signOut = useCallback(() => {
@@ -60,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signOut, refreshProfile, setProfile }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
   )
 }
 

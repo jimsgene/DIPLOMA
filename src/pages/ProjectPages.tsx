@@ -36,6 +36,7 @@ import type { Project, ProjectMilestoneRow, ProjectStatus, User } from '@/lib/ty
 import { useAsync } from '@/lib/useAsync'
 import { cn, errorMessage, formatDate, formatScore } from '@/lib/utils'
 import { TopicFormFields, toPayload, type TopicDraft } from './TopicsPage'
+import { ClosingCard, MyScheduleCard, PlanCard, ReferenceCard } from '@/components/ProjectProcess'
 
 interface ProjectDetail {
   project: Project
@@ -336,9 +337,22 @@ export function MyThesisPage() {
           </Notice>
         </div>
       )}
+      {p.pre_defense_result === 'failed' && (
+        <div className="mb-6">
+          <Notice tone="red" title="Урьдчилсан хамгаалалтад тэнцээгүй: төгсөлт хойшилсон">
+            {p.pre_defense_note}
+          </Notice>
+        </div>
+      )}
       {d && (
         <div className="space-y-6">
           <ProjectHero d={d} registered={Boolean(reg.data)} />
+          {p.status === 'approved' && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <PlanCard project={p} onChanged={() => void mine.reload()} />
+              <MyScheduleCard />
+            </div>
+          )}
           <Card>
             <CardHeader
               eyebrow="Үнэлгээ"
@@ -529,7 +543,8 @@ function AssignPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) {
   const p = d.project
   const reviewers = useAsync(() => api<{ users: User[] }>('/users?active=true').then((r) => r.users.filter((u) => ['reviewer', 'advisor', 'head'].includes(u.role))), [])
   const [advisor, setAdvisor] = useState(p.advisor_id ? String(p.advisor_id) : '')
-  const [reviewer, setReviewer] = useState(p.reviewer_id ? String(p.reviewer_id) : '')
+  const [reviewer, setReviewer] = useState(p.reviewer_id && !p.review_by_advisor ? String(p.reviewer_id) : '')
+  const [mode, setMode] = useState<'advisor' | 'reviewer'>(p.review_by_advisor ? 'advisor' : 'reviewer')
   const [due, setDue] = useState(p.review_due?.slice(0, 10) ?? '')
   const [busy, setBusy] = useState<string | null>(null)
   async function saveAdvisor() {
@@ -547,8 +562,11 @@ function AssignPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) {
   async function saveReviewer() {
     setBusy('r')
     try {
-      await api(`/projects/${p.id}/reviewer`, { method: 'PUT', body: { reviewer_id: Number(reviewer), due_date: due || null } })
-      toast.success('Шүүмжлэгч хуваарилагдлаа.')
+      await api(`/projects/${p.id}/reviewer`, {
+        method: 'PUT',
+        body: { mode, reviewer_id: mode === 'reviewer' ? Number(reviewer) : undefined, due_date: due || null },
+      })
+      toast.success(mode === 'advisor' ? 'Шүүмжийг удирдагч бичнэ.' : 'Шүүмжлэгч хуваарилагдлаа.')
       onDone()
     } catch (e) {
       toast.error(errorMessage(e))
@@ -578,7 +596,27 @@ function AssignPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) {
           </Button>
         </div>
         <div className="space-y-2 border-t border-line pt-5">
-          <Field label="Шүүмжлэгч" hint="Удирдагч өөрийн оюутны шүүмжлэгч байж болохгүй.">
+          <p className="text-[13px] font-medium text-slate-700">Шүүмжийг хэн бичих вэ?</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ['advisor', 'Удирдагч багш'],
+                ['reviewer', 'Томилсон шүүмжлэгч'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                disabled={p.review_status === 'submitted'}
+                onClick={() => setMode(k)}
+                className={cn('rounded-xl border px-3 py-2 text-[13px] font-medium transition', mode === k ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line hover:bg-paper')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === 'reviewer' && (
+          <Field label="Шүүмжлэгч" hint="Удирдагчаас өөр багш эсвэл шүүмжлэгч.">
             {(id) => (
               <Select id={id} value={reviewer} onChange={(e) => setReviewer(e.target.value)} disabled={p.review_status === 'submitted'}>
                 <option value="">— Сонгох —</option>
@@ -591,9 +629,12 @@ function AssignPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) {
               </Select>
             )}
           </Field>
-          <Field label="Шүүмж ирүүлэх хугацаа">{(id) => <Input id={id} type="date" value={due} onChange={(e) => setDue(e.target.value)} disabled={p.review_status === 'submitted'} />}</Field>
-          <Button variant="secondary" size="sm" onClick={() => void saveReviewer()} loading={busy === 'r'} disabled={!reviewer || p.review_status === 'submitted'}>
-            Шүүмжлэгч хуваарилах
+          )}
+          <Field label="Шүүмж ирүүлэх хугацаа" hint={`Хоосон бол жинхэнэ хамгаалалтаас ${meta?.year?.review_days_before ?? 3} хоногийн өмнө.`}>
+            {(id) => <Input id={id} type="date" value={due} onChange={(e) => setDue(e.target.value)} disabled={p.review_status === 'submitted'} />}
+          </Field>
+          <Button variant="secondary" size="sm" onClick={() => void saveReviewer()} loading={busy === 'r'} disabled={(mode === 'reviewer' && !reviewer) || p.review_status === 'submitted'}>
+            Хадгалах
           </Button>
           {p.review_status === 'submitted' && <p className="text-xs text-emerald-700">Шүүмж ирсэн.</p>}
         </div>
@@ -623,6 +664,8 @@ export function ProjectDetailPage() {
               <CardHeader eyebrow="Үнэлгээ" title="Үе шатны оноо ба илгээмж" />
               <MilestoneTable project={p} rows={data.milestones} />
             </Card>
+            {p.status === 'approved' && <PlanCard project={p} onChanged={() => void reload()} />}
+            {p.status === 'approved' && me.role !== 'student' && <ReferenceCard project={p} onChanged={() => void reload()} />}
             <Card>
               <CardHeader eyebrow="Сэдэв" title="Сэдвийн агуулга" />
               <CardBody className="space-y-4">
@@ -650,6 +693,7 @@ export function ProjectDetailPage() {
           <aside className="space-y-6">
             {manager && p.status === 'submitted' && <DecisionPanel d={data} onDone={() => void reload()} />}
             {manager && p.status === 'approved' && <AssignPanel d={data} onDone={() => void reload()} />}
+            {manager && p.status === 'approved' && <ClosingCard project={p} onChanged={() => void reload()} />}
             <Card>
               <CardHeader eyebrow="Түүх" title="Шийдвэрийн түүх" />
               <CardBody>

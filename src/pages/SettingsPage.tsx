@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { ChevronDown, Plus, Save, Trash2, Users } from 'lucide-react'
 import { useProfile } from '@/auth/AuthProvider'
 import { useToast } from '@/components/toast'
-import { Badge, Button, Card, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Tabs, Textarea } from '@/components/ui'
+import { Badge, Button, Card, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 import { api } from '@/lib/http'
 import { MANAGER_ROLES } from '@/lib/labels'
-import { useMeta } from '@/lib/meta'
+import { cohortLabel, useMeta } from '@/lib/meta'
 import type { Criterion, Milestone } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, errorMessage, formatScore } from '@/lib/utils'
@@ -247,6 +247,61 @@ function MilestoneCard({ m, onChanged, readOnly }: { m: SettingsMilestone; onCha
   )
 }
 
+/** Төгсөлтийн тохиргоо: эрхлэгч энэ төгсөлтийн нарийн бичгийг томилно (BPMN алхам 3) */
+function CohortCard() {
+  const me = useProfile()
+  const toast = useToast()
+  const { meta, reload } = useMeta()
+  const year = meta?.year
+  const canAppoint = me.base_role === 'head' || me.base_role === 'secretary' || me.role === 'head'
+  const [sec, setSec] = useState<string | null>(null)
+  const [days, setDays] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  if (!year) return null
+  const secValue = sec ?? (year.secretary_id ? String(year.secretary_id) : '')
+  const daysValue = days ?? String(year.review_days_before)
+  async function save() {
+    setSaving(true)
+    try {
+      const body: Record<string, unknown> = { review_days_before: Number(daysValue) }
+      if (canAppoint) body.secretary_id = secValue ? Number(secValue) : null
+      await api('/years/active', { method: 'PATCH', body })
+      toast.success('Төгсөлтийн тохиргоо хадгалагдлаа.')
+      setSec(null)
+      setDays(null)
+      await reload()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Card className="mb-6">
+      <div className="grid gap-5 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <Field label={`${cohortLabel(year)}: нарийн бичиг`} hint={canAppoint ? 'Тэнхимийн эрхлэгч төгсөлт бүрт нэг багшийг томилно.' : 'Эрхлэгч томилно.'}>
+          {(id) => (
+            <Select id={id} value={secValue} onChange={(e) => setSec(e.target.value)} disabled={!canAppoint}>
+              <option value="">— Томилоогүй —</option>
+              {meta?.advisors.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.full_name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Шүүмжийг хамгаалалтаас өмнө (хоног)" hint="Нарийн бичгийн ажлын дараалал, 12-р ажил">
+          {(id) => <Input id={id} type="number" min={0} max={30} value={daysValue} onChange={(e) => setDays(e.target.value)} />}
+        </Field>
+        <Button onClick={() => void save()} loading={saving} disabled={sec === null && days === null} icon={<Save className="size-4" />}>
+          Хадгалах
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   const me = useProfile()
   const readOnly = !MANAGER_ROLES.includes(me.role)
@@ -262,6 +317,7 @@ export function SettingsPage() {
         title="Үзлэг, шалгуур, комисс"
         description="Оноо кодонд хатуу тогтоогдоогүй: үзлэг бүрийн хугацаа, дээд оноо, шалгуур, комиссыг эндээс тохируулна. Шалгуурын тайлбарыг AI шалгалт шаардлага болгон ашиглана."
       />
+      {!readOnly && <CohortCard />}
       {Math.abs(Number(data.total_max) - 100) > 0.001 && (
         <div className="mb-5">
           <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(data.total_max)} байна (100 байх ёстой).</Notice>

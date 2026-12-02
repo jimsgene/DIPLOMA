@@ -13,6 +13,7 @@ import { workRouter } from './routes/work.ts'
 import { adminRouter } from './routes/admin.ts'
 import { channelRouter } from './routes/channel.ts'
 import { reportsRouter } from './routes/reports.ts'
+import { processRouter } from './routes/process.ts'
 import { createAiQueue, type AiQueue } from './ai/analyze.ts'
 
 export interface AppDeps {
@@ -40,6 +41,7 @@ export function createApp({ db, config, limiter = createLoginLimiter(), ai = cre
   app.use('/api', adminRouter(db, config))
   app.use('/api', channelRouter(db, config))
   app.use('/api', reportsRouter(db, config))
+  app.use('/api', processRouter(db, config))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

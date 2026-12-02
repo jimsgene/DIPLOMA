@@ -1,5 +1,5 @@
 // UC4–UC5: үзлэг бүрийн даалгавар (Teams assignment), материал илгээх, AI шалгалт, feedback, рубрикаар үнэлэх
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Router } from 'express'
@@ -15,6 +15,8 @@ import { forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { idParam } from './schemas.ts'
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+/** Оюутан нэг төсөл, нэг үзлэгт хүсэх гүнзгий (Claude) шалгалтын тоо */
+export const DEEP_CHECKS_PER_STUDENT = 2
 
 const evaluationSchema = z.object({
   scores: z
@@ -102,7 +104,7 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
                   ms.points, ms.evaluator_count
              from milestones m
              left join lateral (select s.* from submissions s where s.project_id = $2 and s.milestone_id = m.id order by s.version desc limit 1) ls on true
-             left join ai_checks a on a.submission_id = ls.id
+             left join v_ai_best a on a.submission_id = ls.id
              left join v_milestone_scores ms on ms.project_id = $2 and ms.milestone_id = m.id
             where m.academic_year_id = $1 and m.code <> 'review'
             order by m.sort_order`,
@@ -154,7 +156,7 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
            join thesis_types tt on tt.code = t.thesis_type
            left join users adv on adv.id = p.advisor_id
            left join lateral (select s.* from submissions s where s.project_id = p.id and s.milestone_id = $1 order by s.version desc limit 1) ls on true
-           left join ai_checks a on a.submission_id = ls.id
+           left join v_ai_best a on a.submission_id = ls.id
            left join evaluations e on e.project_id = p.id and e.milestone_id = $1 and e.evaluator_id = $2
            left join v_milestone_scores v on v.project_id = p.id and v.milestone_id = $1
           where p.status = 'approved' and can_view_project(p.id, $2, $3)
@@ -191,9 +193,13 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
       const submissions = await q.query(
         `select s.id, s.version, s.file_name, s.mime_type, s.size_bytes, s.note, s.created_at, (s.created_at::date > $3::date) as is_late,
                 up.full_name as uploaded_by_name,
-                case when a.id is null then null else json_build_object('status', a.status, 'engine', a.engine, 'model', a.model,
-                  'overall_percent', a.overall_percent, 'summary', a.summary, 'items', a.items, 'error', a.error, 'completed_at', a.completed_at) end as ai
-           from submissions s join users up on up.id = s.uploaded_by left join ai_checks a on a.submission_id = s.id
+                (select json_build_object('status', a.status, 'engine', a.engine, 'model', a.model, 'kind', a.kind,
+                  'overall_percent', a.overall_percent, 'summary', a.summary, 'items', a.items, 'error', a.error, 'completed_at', a.completed_at)
+                   from ai_checks a where a.submission_id = s.id and a.kind = 'quick') as ai,
+                (select json_build_object('status', a.status, 'engine', a.engine, 'model', a.model, 'kind', a.kind,
+                  'overall_percent', a.overall_percent, 'summary', a.summary, 'items', a.items, 'error', a.error, 'completed_at', a.completed_at)
+                   from ai_checks a where a.submission_id = s.id and a.kind = 'deep') as ai_deep
+           from submissions s join users up on up.id = s.uploaded_by
           where s.project_id = $1 and s.milestone_id = $2 order by s.version desc`,
         [projectId, milestoneId, m.due_date],
       )
@@ -255,9 +261,9 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
       if (m.project_status !== 'approved') throw forbidden('Сэдэв батлагдсаны дараа материал илгээнэ.')
       const v = await q.query<{ v: number }>(`select coalesce(max(version), 0) + 1 as v from submissions where project_id = $1 and milestone_id = $2`, [projectId, milestoneId])
       const ins = await q.query<{ id: number; version: number; created_at: string }>(
-        `insert into submissions (project_id, milestone_id, uploaded_by, file_name, storage_key, mime_type, size_bytes, version, note)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, version, created_at`,
-        [projectId, milestoneId, req.user!.id, fileName, storageKey, mime, file.size, v.rows[0].v, note],
+        `insert into submissions (project_id, milestone_id, uploaded_by, file_name, storage_key, mime_type, size_bytes, version, note, file_hash)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, version, created_at`,
+        [projectId, milestoneId, req.user!.id, fileName, storageKey, mime, file.size, v.rows[0].v, note, createHash('sha256').update(file.buffer).digest('hex')],
       )
       const graders = await q.query<{ id: number }>(
         `select advisor_id as id from projects where id = $1 and advisor_id is not null
@@ -294,12 +300,26 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
 
   r.post('/submissions/:id/ai-check', auth, async (req, res) => {
     const id = idParam.parse(req.params.id)
+    const { kind } = z.object({ kind: z.enum(['quick', 'deep']).default('quick') }).parse(req.body ?? {})
     await asUser(db, req, async (q) => {
       const s = await submissionProject(q, id)
       await assertCanViewProject(q, req, s.project_id)
+      // Оюутан нэг үе шатанд гүнзгий шалгалтыг хязгаартай хүснэ (токен хэмнэнэ); багш хязгааргүй
+      if (kind === 'deep' && req.user!.role === 'student') {
+        const used = await q.query<{ n: number }>(
+          `select count(*)::int n from ai_requests a join submissions s on s.id = a.submission_id join users u on u.id = a.requested_by
+            where a.kind = 'deep' and s.project_id = $1 and s.milestone_id = $2 and u.role = 'student'`,
+          [s.project_id, s.milestone_id],
+        )
+        if (used.rows[0].n >= DEEP_CHECKS_PER_STUDENT) {
+          throw new HttpError(429, 'quota', `Нэг үзлэгт гүнзгий AI шалгалтыг ${DEEP_CHECKS_PER_STUDENT} удаа хүснэ. Скриптийн шалгалт хязгааргүй.`)
+        }
+      }
     })
-    await ai.enqueue(id)
-    const check = await asUser(db, req, async (q) => (await q.query(`select status, engine, model, overall_percent, summary, items, error, completed_at from ai_checks where submission_id = $1`, [id])).rows[0])
+    await ai.enqueue(id, kind, req.user!.id)
+    const check = await asUser(db, req, async (q) =>
+      (await q.query(`select kind, status, engine, model, overall_percent, summary, items, error, completed_at from ai_checks where submission_id = $1 and kind = $2`, [id, kind])).rows[0],
+    )
     res.json({ ai: check })
   })
 
@@ -347,7 +367,7 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
       if (!(await canEvaluate(q, u.id, projectId, milestoneId))) throw forbidden('Та энэ үзлэгийн комисст ороогүй эсвэл төслийн удирдагч биш байна.')
       const e = await q.query<{ id: number; status: string }>(
         `insert into evaluations (project_id, milestone_id, evaluator_id, feedback) values ($1, $2, $3, $4)
-         on conflict (project_id, milestone_id, evaluator_id) do update set feedback = excluded.feedback
+         on conflict (project_id, milestone_id, evaluator_id, coalesce(external_evaluator, '')) do update set feedback = excluded.feedback
          returning id, status`,
         [projectId, milestoneId, u.id, v.feedback],
       )

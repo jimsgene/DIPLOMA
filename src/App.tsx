@@ -20,6 +20,7 @@ import { ReviewFormPage, ReviewsPage } from '@/pages/ReviewPages'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { ChannelPage } from '@/pages/ChannelPage'
 import { TeachersPage } from '@/pages/TeachersPage'
+import { SchedulePage } from '@/pages/SchedulePage'
 
 function NotFoundPage() {
   return (
@@ -71,6 +72,7 @@ export default function App() {
                   <Route path="reviews" element={<ReviewsPage />} />
                   <Route path="reviews/:projectId" element={<ReviewFormPage />} />
                   <Route path="settings" element={<SettingsPage />} />
+                  <Route path="schedule" element={<SchedulePage />} />
                 </Route>
                 <Route element={<RequireRole roles={TEACHER_ROLES} />}>
                   <Route path="registrations" element={<RegistrationsPage />} />

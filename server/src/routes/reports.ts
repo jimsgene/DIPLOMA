@@ -54,7 +54,7 @@ async function criteriaSheet(q: Queryable, req: Request, m: MilestoneRow): Promi
               ev.full_name as evaluator_name, e.status, e.feedback, e.submitted_at,
               coalesce((select json_object_agg(s.criterion_id, s.score) from evaluation_scores s where s.evaluation_id = e.id), '{}'::json) as scores,
               (select sum(s.score) from evaluation_scores s where s.evaluation_id = e.id) as total,
-              (select a.overall_percent from submissions sb join ai_checks a on a.submission_id = sb.id
+              (select a.overall_percent from submissions sb join v_ai_best a on a.submission_id = sb.id
                 where sb.project_id = p.id and sb.milestone_id = $1 order by sb.version desc limit 1) as ai_percent
          from evaluations e
          join projects p on p.id = e.project_id
@@ -86,7 +86,7 @@ async function stats(q: Queryable, req: Request, yearId: number) {
          from milestones m
          left join projects p on p.academic_year_id = m.academic_year_id and ${visible.replace('p.academic_year_id = $1 and ', '')}
          left join submissions s on s.project_id = p.id and s.milestone_id = m.id
-         left join ai_checks a on a.submission_id = s.id and a.status = 'done'
+         left join v_ai_best a on a.submission_id = s.id and a.status = 'done'
          left join v_milestone_scores v on v.project_id = p.id and v.milestone_id = m.id
         where m.academic_year_id = $1
         group by m.id order by m.sort_order`,
@@ -122,7 +122,7 @@ async function stats(q: Queryable, req: Request, yearId: number) {
   const aiVsTeacher = (
     await q.query(
       `select p.id as project_id, t.title, v.name as milestone_name,
-              (select a.overall_percent from submissions sb join ai_checks a on a.submission_id = sb.id
+              (select a.overall_percent from submissions sb join v_ai_best a on a.submission_id = sb.id
                 where sb.project_id = p.id and sb.milestone_id = v.milestone_id and a.status = 'done' order by sb.version desc limit 1) as ai_percent,
               round(v.points / v.max_score * 100, 1) as teacher_percent
          from v_milestone_scores v join projects p on p.id = v.project_id join topics t on t.id = p.topic_id
@@ -150,6 +150,61 @@ function styleSheet(ws: ExcelJS.Worksheet, widths: number[]) {
 
 const sheetName = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)
 
+/** Үсгэн үнэлгээ (тэнхимийн журам өөр бол энд засна) */
+export function letterGrade(total: number | null): string {
+  if (total === null) return ''
+  if (total >= 90) return 'A'
+  if (total >= 80) return 'B'
+  if (total >= 70) return 'C'
+  if (total >= 60) return 'D'
+  return 'F'
+}
+
+/** Багш бүрийн оролцоо: үе шат тус бүрт илгээсэн үнэлгээ, шүүмж, комиссын гишүүнчлэл (цагийн тооцоонд) */
+async function workload(q: Queryable, yearId: number) {
+  const milestones = await milestonesOf(q, yearId)
+  const rows = (
+    await q.query<{ teacher_id: number; full_name: string; position: string | null; milestone_id: number; evaluations: number; committee: boolean }>(
+      `select u.id as teacher_id, u.full_name, u.position, m.id as milestone_id,
+              (select count(*)::int from evaluations e where e.evaluator_id = u.id and e.milestone_id = m.id and e.status = 'submitted' and e.external_evaluator is null) as evaluations,
+              exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = u.id) as committee
+         from users u cross join milestones m
+        where m.academic_year_id = $1 and u.role in ('advisor', 'head') and u.is_active
+        order by u.full_name, m.sort_order`,
+      [yearId],
+    )
+  ).rows
+  const reviews = (
+    await q.query<{ reviewer_id: number; n: number }>(
+      `select r.reviewer_id, count(*)::int n from reviews r join projects p on p.id = r.project_id
+        where p.academic_year_id = $1 and r.status = 'submitted' group by r.reviewer_id`,
+      [yearId],
+    )
+  ).rows
+  const advised = (
+    await q.query<{ advisor_id: number; n: number }>(
+      `select advisor_id, count(*)::int n from projects where academic_year_id = $1 and status = 'approved' and advisor_id is not null group by advisor_id`,
+      [yearId],
+    )
+  ).rows
+  const byTeacher = new Map<number, { teacher_id: number; full_name: string; position: string | null; advised: number; reviews: number; stages: Record<string, { evaluations: number; committee: boolean }>; total: number }>()
+  for (const r of rows) {
+    const t = byTeacher.get(r.teacher_id) ?? {
+      teacher_id: r.teacher_id,
+      full_name: r.full_name,
+      position: r.position,
+      advised: advised.find((a) => a.advisor_id === r.teacher_id)?.n ?? 0,
+      reviews: reviews.find((a) => a.reviewer_id === r.teacher_id)?.n ?? 0,
+      stages: {},
+      total: 0,
+    }
+    t.stages[String(r.milestone_id)] = { evaluations: r.evaluations, committee: r.committee }
+    t.total += r.evaluations
+    byTeacher.set(r.teacher_id, t)
+  }
+  return { milestones, teachers: [...byTeacher.values()] }
+}
+
 export function reportsRouter(db: Database, config: Config): Router {
   const r = Router()
   const auth = requireAuth(db, config.jwtSecret)
@@ -169,6 +224,58 @@ export function reportsRouter(db: Database, config: Config): Router {
   r.get('/gradebook/stats', auth, teachers, async (req, res) => {
     const data = await asUser(db, req, async (q) => stats(q, req, (await activeYear(q)).id))
     res.json(data)
+  })
+
+  r.get('/gradebook/workload', auth, requireRole('head', 'secretary'), async (req, res) => {
+    const data = await asUser(db, req, async (q) => workload(q, (await activeYear(q)).id))
+    res.json(data)
+  })
+
+  // Сургалтын албанд өгөх эцсийн дүнгийн тайлан (нарийн бичгийн ажил 19)
+  r.get('/gradebook/registrar.xlsx', auth, requireRole('head', 'secretary'), async (req, res) => {
+    const wb = new ExcelJS.Workbook()
+    wb.creator = 'ДТЯУС'
+    const yearName = await asUser(db, req, async (q) => {
+      const y = (
+        await q.query<{ id: number; name: string; semester: number; grades_status: string; grades_approved_at: string | null; approver: string | null }>(
+          `select y.id, y.name, y.semester, y.grades_status, y.grades_approved_at, u.full_name as approver
+             from academic_years y left join users u on u.id = y.grades_approved_by where y.is_active limit 1`,
+        )
+      ).rows[0]
+      const rows = (
+        await q.query<{ student_code: string; full_name: string; title: string; type: string; advisor: string | null; total: number | null; pre: string | null; hardcopy: string | null }>(
+          `select su.student_code, su.full_name, t.title, tt.name as type, adv.full_name as advisor, pt.total_points as total,
+                  p.pre_defense_result as pre, p.hardcopy_received_at::text as hardcopy
+             from project_members m join users su on su.id = m.student_id
+             join projects p on p.id = m.project_id join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type
+             left join users adv on adv.id = p.advisor_id left join v_project_totals pt on pt.project_id = p.id
+            where p.academic_year_id = $1 and p.status = 'approved'
+            order by su.full_name`,
+          [y.id],
+        )
+      ).rows
+      const ws = wb.addWorksheet('Дипломын дүн')
+      ws.addRow([`СЭЗИС, МСМ-ийн тэнхим · ${y.name} оны ${y.semester === 1 ? 'өвлийн' : 'хаврын'} төгсөлт · Дипломын төслийн дүн`])
+      ws.addRow([y.grades_status === 'approved' ? `Батласан: ${y.approver ?? ''}, ${String(y.grades_approved_at).slice(0, 10)}` : 'Төлөв: эрхлэгч хараахан батлаагүй (ноорог)'])
+      ws.addRow([])
+      const header = ws.addRow(['№', 'Оюутны код', 'Овог, нэр', 'Сэдэв', 'Төрөл', 'Удирдагч', 'Нийт оноо', 'Үнэлгээ', 'Урьдчилсан хамгаалалт', 'Хавтас хувь'])
+      header.eachCell((c) => {
+        c.fill = HEADER_FILL
+        c.font = HEADER_FONT
+        c.alignment = { vertical: 'middle', wrapText: true }
+      })
+      rows.forEach((r, i) =>
+        ws.addRow([i + 1, r.student_code, r.full_name, r.title, r.type, r.advisor ?? '', r.total ?? 0, r.pre === 'failed' ? 'F' : letterGrade(r.total), r.pre === 'passed' ? 'Тэнцсэн' : r.pre === 'failed' ? 'Тэнцээгүй (хойшилсон)' : '', r.hardcopy ? 'Хүлээн авсан' : '']),
+      )
+      ;[5, 14, 24, 48, 22, 20, 10, 9, 20, 13].forEach((w, i) => (ws.getColumn(i + 1).width = w))
+      ws.getRow(1).font = { bold: true, size: 13 }
+      return y.name
+    })
+    const buffer = await wb.xlsx.writeBuffer()
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Дипломын дүн ${yearName} (сургалтын алба).xlsx`)}`)
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send(Buffer.from(buffer as ArrayBuffer))
   })
 
   r.get('/gradebook/export.xlsx', auth, teachers, async (req, res) => {
@@ -244,6 +351,16 @@ export function reportsRouter(db: Database, config: Config): Router {
         ws.addRow([m.name, m.max_score, m.project_count, m.submitted_count, m.late_count, m.graded_count, m.avg_points, m.min_points, m.max_points, m.avg_ai_percent])
       }
       styleSheet(ws, [26, 11, 9, 10, 10, 12, 10, 13, 12, 18])
+      // 4. Багш нарын ачаалал (цагийн тооцоо) — зөвхөн тэнхимд
+      if (u.role === 'head' || u.role === 'secretary') {
+        const wl = await workload(q, year.id)
+        const wsw = wb.addWorksheet('Багш нарын ачаалал')
+        wsw.addRow(['Багш', 'Албан тушаал', 'Удирдсан төсөл', 'Бичсэн шүүмж', ...wl.milestones.map((m) => `${m.name}: үнэлгээ`), 'Нийт үнэлгээ'])
+        for (const t of wl.teachers) {
+          wsw.addRow([t.full_name, t.position ?? '', t.advised, t.reviews, ...wl.milestones.map((m) => t.stages[String(m.id)]?.evaluations ?? 0), t.total])
+        }
+        styleSheet(wsw, [24, 20, 14, 13, ...wl.milestones.map(() => 15), 12])
+      }
       return year.name
     })
     const buffer = await wb.xlsx.writeBuffer()

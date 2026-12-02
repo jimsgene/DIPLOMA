@@ -7,6 +7,7 @@ import { asUser, requireAuth, requireRole } from '../auth/middleware.ts'
 import { activeYear, assertCanViewProject, isManager, isStaff, isTeacher, managerIds, notify, projectMemberIds } from '../lib/access.ts'
 import { forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { idParam } from './schemas.ts'
+import { findSimilar } from '../lib/similarity.ts'
 
 const text = (max: number) => z.string().trim().max(max, { error: `${max} тэмдэгтээс ихгүй байна.` })
 
@@ -80,7 +81,10 @@ const PROJECT_SELECT = `
          (select coalesce(json_agg(json_build_object('id', su.id, 'full_name', su.full_name, 'student_code', su.student_code,
                   'email', su.email, 'is_leader', m.is_leader) order by m.is_leader desc, su.full_name), '[]'::json)
             from project_members m join users su on su.id = m.student_id where m.project_id = p.id) as members,
-         r.reviewer_id, rv.full_name as reviewer_name, r.status as review_status, r.due_date as review_due,
+         r.reviewer_id, rv.full_name as reviewer_name, r.status as review_status, r.due_date as review_due, r.by_advisor as review_by_advisor,
+         p.pre_defense_result, p.pre_defense_note, p.pre_defense_decided_at, p.hardcopy_received_at, p.hardcopy_note,
+         p.advisor_reference, p.advisor_reference_at,
+         pl.status as plan_status,
          pt.total_points, pt.max_points, pt.missing_count
     from projects p
     join topics t on t.id = p.topic_id
@@ -89,6 +93,7 @@ const PROJECT_SELECT = `
     left join users adv on adv.id = p.advisor_id
     left join reviews r on r.project_id = p.id
     left join users rv on rv.id = r.reviewer_id
+    left join project_plans pl on pl.project_id = p.id
     left join v_project_totals pt on pt.project_id = p.id`
 
 export function topicsRouter(db: Database, config: Config): Router {
@@ -124,9 +129,11 @@ export function topicsRouter(db: Database, config: Config): Router {
           ? `t.academic_year_id = $1 and not t.staff_only`
           : `t.academic_year_id = $1 and ((t.status in ('open', 'taken') and not t.staff_only) or t.proposed_by = $2)`
       const params = isStaff(u.role) ? [year.id] : [year.id, u.id]
-      return (await q.query<TopicRow>(`${TOPIC_SELECT} where ${where} order by t.status, t.created_at desc`, params)).rows
+      return (await q.query<TopicRow & { id: number; title: string }>(`${TOPIC_SELECT} where ${where} order by t.status, t.created_at desc`, params)).rows
     })
-    res.json({ topics: u.role === 'student' ? rows.map((t) => forStudent(t, u.id)) : rows })
+    if (u.role === 'student') return void res.json({ topics: rows.map((t) => forStudent(t, u.id)) })
+    // Багш нарт давхцаж магадгүй сэдвийг заана
+    res.json({ topics: rows.map((t) => ({ ...t, similar: findSimilar(t.title, rows, t.id) })) })
   })
 
   r.get('/topics/:id', auth, async (req, res) => {
@@ -331,7 +338,7 @@ export function topicsRouter(db: Database, config: Config): Router {
         `select ms.milestone_id, ms.code, ms.name, ms.sort_order, ms.max_score, ms.points, ms.evaluator_count, m.due_date, m.is_open,
                 (select count(*)::int from submissions s where s.project_id = $1 and s.milestone_id = ms.milestone_id) as submission_count,
                 (select max(s.created_at) from submissions s where s.project_id = $1 and s.milestone_id = ms.milestone_id) as last_submitted_at,
-                (select a.overall_percent from submissions s join ai_checks a on a.submission_id = s.id
+                (select a.overall_percent from submissions s join v_ai_best a on a.submission_id = s.id
                   where s.project_id = $1 and s.milestone_id = ms.milestone_id order by s.version desc limit 1) as ai_percent
            from v_milestone_scores ms join milestones m on m.id = ms.milestone_id
           where ms.project_id = $1 order by ms.sort_order`,
@@ -422,18 +429,36 @@ export function topicsRouter(db: Database, config: Config): Router {
 
   r.put('/projects/:id/reviewer', auth, requireRole('head', 'secretary'), async (req, res) => {
     const id = idParam.parse(req.params.id)
+    // Тэнхим төсөл бүрт шүүмжийг удирдагч эсвэл томилсон шүүмжлэгч бичихийг сонгоно
     const v = z
-      .object({ reviewer_id: z.number().int().positive(), due_date: z.iso.date({ error: 'Огноо буруу байна.' }).nullable().optional() })
+      .object({
+        mode: z.enum(['advisor', 'reviewer']).default('reviewer'),
+        reviewer_id: z.number().int().positive().optional(),
+        due_date: z.iso.date({ error: 'Огноо буруу байна.' }).nullable().optional(),
+      })
+      .refine((x) => x.mode === 'advisor' || x.reviewer_id, { error: 'Шүүмжлэгчийг сонгоно уу.', path: ['reviewer_id'] })
       .parse(req.body)
     await asUser(db, req, async (q) => {
       const existing = await q.query<{ status: string }>(`select status from reviews where project_id = $1`, [id])
       if (existing.rows[0]?.status === 'submitted') throw new HttpError(409, 'locked', 'Шүүмж илгээгдсэн тул шүүмжлэгчийг солих боломжгүй.')
-      await q.query(
-        `insert into reviews (project_id, reviewer_id, assigned_by, due_date) values ($1, $2, $3, $4)
-         on conflict (project_id) do update set reviewer_id = excluded.reviewer_id, assigned_by = excluded.assigned_by, due_date = excluded.due_date`,
-        [id, v.reviewer_id, req.user!.id, v.due_date ?? null],
+      const p = await q.query<{ advisor_id: number | null; default_due: string | null }>(
+        `select p.advisor_id,
+                (select (m.due_date - y.review_days_before)::text from milestones m join academic_years y on y.id = m.academic_year_id
+                  where m.academic_year_id = p.academic_year_id and m.code = 'final_defense') as default_due
+           from projects p where p.id = $1`,
+        [id],
       )
-      await notify(q, [v.reviewer_id], { kind: 'review', title: 'Танд шүүмж бичих диплом хуваарилагдлаа', link: `/reviews/${id}` }, req.user!.id)
+      if (!p.rows[0]) throw notFound('Төсөл олдсонгүй.')
+      const reviewer = v.mode === 'advisor' ? p.rows[0].advisor_id : v.reviewer_id!
+      if (!reviewer) throw new HttpError(409, 'no_advisor', 'Төсөлд удирдагч оноогоогүй байна.')
+      // Хугацаа өгөөгүй бол: жинхэнэ хамгаалалтаас тохируулсан хоногийн өмнө (нарийн бичгийн ажлын дараалал, 12-р ажил)
+      await q.query(
+        `insert into reviews (project_id, reviewer_id, assigned_by, due_date, by_advisor) values ($1, $2, $3, $4, $5)
+         on conflict (project_id) do update set reviewer_id = excluded.reviewer_id, assigned_by = excluded.assigned_by,
+                                                due_date = excluded.due_date, by_advisor = excluded.by_advisor`,
+        [id, reviewer, req.user!.id, v.due_date ?? p.rows[0].default_due, v.mode === 'advisor'],
+      )
+      await notify(q, [reviewer], { kind: 'review', title: 'Танд шүүмж бичих диплом хуваарилагдлаа', link: `/reviews/${id}` }, req.user!.id)
     })
     res.status(204).end()
   })

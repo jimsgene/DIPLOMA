@@ -11,7 +11,7 @@ import { timeAgo } from '@/lib/meta'
 import type { MilestoneCode } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, downloadCsv, errorMessage, formatDateTime, formatScore } from '@/lib/utils'
-import { CriteriaSheetView, StatsDashboard } from './GradebookExtras'
+import { CriteriaSheetView, GradeApproval, StatsDashboard, WorkloadView } from './GradebookExtras'
 
 interface GradebookData {
   year: { name: string }
@@ -84,7 +84,7 @@ function describe(h: HistoryRow): string {
 export function GradebookPage() {
   const me = useProfile()
   const manager = MANAGER_ROLES.includes(me.role)
-  const [tab, setTab] = useState<'summary' | 'criteria' | 'stats' | 'detail' | 'history'>('summary')
+  const [tab, setTab] = useState<'summary' | 'criteria' | 'stats' | 'detail' | 'workload' | 'history'>('summary')
   const toast = useToast()
   const [exporting, setExporting] = useState(false)
   const [q, setQ] = useState('')
@@ -99,13 +99,13 @@ export function GradebookPage() {
     )
   }, [data, q])
 
-  async function exportXlsx() {
+  async function exportXlsx(kind: 'export' | 'registrar' = 'export') {
     setExporting(true)
     try {
-      const { url } = await fetchFileUrl('/gradebook/export.xlsx')
+      const { url } = await fetchFileUrl(`/gradebook/${kind}.xlsx`)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Дүнгийн нэгтгэл ${data?.year.name ?? ''}.xlsx`
+      a.download = kind === 'registrar' ? `Дипломын дүн ${data?.year.name ?? ''} (сургалтын алба).xlsx` : `Дүнгийн нэгтгэл ${data?.year.name ?? ''}.xlsx`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
@@ -152,6 +152,7 @@ export function GradebookPage() {
           </>
         }
       />
+      {manager && <GradeApproval onExport={() => void exportXlsx('registrar')} exporting={exporting} />}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs
           value={tab}
@@ -161,7 +162,7 @@ export function GradebookPage() {
             { value: 'criteria', label: 'Шалгуураар' },
             { value: 'stats', label: 'Статистик' },
             { value: 'detail', label: 'Үнэлэгч тус бүр' },
-            ...(manager ? [{ value: 'history' as const, label: 'Өөрчлөлтийн түүх' }] : []),
+            ...(manager ? [{ value: 'workload' as const, label: 'Багш нарын ачаалал' }, { value: 'history' as const, label: 'Өөрчлөлтийн түүх' }] : []),
           ]}
         />
         {tab === 'summary' && (
@@ -226,6 +227,7 @@ export function GradebookPage() {
       )}
 
       {tab === 'criteria' && <CriteriaSheetView />}
+      {tab === 'workload' && <WorkloadView />}
       {tab === 'stats' && <StatsDashboard />}
 
       {tab === 'detail' && (

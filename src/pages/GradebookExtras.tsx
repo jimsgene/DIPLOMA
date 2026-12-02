@@ -1,11 +1,14 @@
 // Дүнгийн нэгтгэлийн нэмэлт хэсгүүд: шалгуур тус бүрийн хүснэгт (Excel-ийн хуудас шиг) ба статистикийн самбар
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Sparkles } from 'lucide-react'
+import { BadgeCheck, BarChart3, ClipboardCheck, RotateCcw, Sparkles } from 'lucide-react'
 import { ColumnChart, HBarChart, Legend, ScatterChart, SERIES, StackedBar } from '@/components/charts'
-import { Badge, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, Select, Table, Td, Th } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, Select, Table, Td, Th } from '@/components/ui'
+import { useProfile } from '@/auth/AuthProvider'
+import { useToast } from '@/components/toast'
+import { errorMessage } from '@/lib/utils'
 import { api } from '@/lib/http'
-import { useMeta } from '@/lib/meta'
+import { timeAgo, useMeta } from '@/lib/meta'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore } from '@/lib/utils'
 
@@ -348,5 +351,132 @@ export function StatsDashboard() {
         </Card>
       </div>
     </div>
+  )
+}
+
+// ------------------------------------------------------------------ Дүн тулгах, батлах (нарийн бичгийн ажил 18–19, BPMN алхам 12)
+export function GradeApproval({ onExport, exporting }: { onExport: () => void; exporting: boolean }) {
+  const me = useProfile()
+  const toast = useToast()
+  const { meta, reload } = useMeta()
+  const [busy, setBusy] = useState<string | null>(null)
+  const y = meta?.year
+  if (!y) return null
+  const isHead = me.role === 'head' || me.base_role === 'head'
+  async function act(path: 'check' | 'approve' | 'reopen', msg: string) {
+    setBusy(path)
+    try {
+      await api(`/gradebook/${path}`, { method: 'POST' })
+      toast.success(msg)
+      await reload()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  const steps = [
+    { key: 'open', label: 'Үнэлгээ орж байна' },
+    { key: 'checked', label: 'Нарийн бичиг тулгасан' },
+    { key: 'approved', label: 'Эрхлэгч баталсан' },
+  ]
+  const idx = steps.findIndex((s) => s.key === y.grades_status)
+  return (
+    <Card className="mb-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
+        <ol className="flex flex-1 flex-wrap items-center gap-2 text-[13px]" aria-label="Дүнгийн төлөв">
+          {steps.map((s, i) => (
+            <li key={s.key} className="flex items-center gap-2">
+              <span className={cn('flex size-6 items-center justify-center rounded-full text-[11px] font-semibold', i <= idx ? 'bg-brand-600 text-white' : 'bg-paper text-slate-400 ring-1 ring-line')}>{i + 1}</span>
+              <span className={cn(i <= idx ? 'font-medium text-slate-900' : 'text-slate-400')}>{s.label}</span>
+              {i < steps.length - 1 && <span className="mx-1 h-px w-6 bg-line" aria-hidden />}
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-2">
+          {y.grades_status === 'open' && me.role === 'secretary' && (
+            <Button size="sm" onClick={() => void act('check', 'Дүнг тулгаж шалгасан гэж тэмдэглэлээ. Эрхлэгчид мэдэгдлээ.')} loading={busy === 'check'} icon={<ClipboardCheck className="size-4" />}>
+              Тулгаж шалгасан
+            </Button>
+          )}
+          {y.grades_status === 'checked' && isHead && (
+            <Button size="sm" variant="success" onClick={() => void act('approve', 'Дүн батлагдаж, оюутнуудад мэдэгдлээ.')} loading={busy === 'approve'} icon={<BadgeCheck className="size-4" />}>
+              Дүнг батлах
+            </Button>
+          )}
+          {y.grades_status !== 'open' && isHead && (
+            <Button size="sm" variant="ghost" onClick={() => void act('reopen', 'Дүнг засварт нээлээ.')} loading={busy === 'reopen'} icon={<RotateCcw className="size-4" />}>
+              Засварт нээх
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" onClick={onExport} loading={exporting}>
+            Сургалтын албанд (.xlsx)
+          </Button>
+        </div>
+        {(y.grades_checked_at || y.grades_approved_at) && (
+          <p className="w-full text-xs text-slate-500">
+            {y.grades_checked_at && `Тулгасан: ${y.grades_checked_by_name ?? ''}, ${timeAgo(y.grades_checked_at)}. `}
+            {y.grades_approved_at && `Баталсан: ${y.grades_approved_by_name ?? ''}, ${timeAgo(y.grades_approved_at)}.`}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+// ------------------------------------------------------------------ Багш нарын ачаалал (нарийн бичгийн ажил 20: цагийн тооцоо)
+interface Workload {
+  milestones: { id: number; name: string }[]
+  teachers: { teacher_id: number; full_name: string; position: string | null; advised: number; reviews: number; stages: Record<string, { evaluations: number; committee: boolean }>; total: number }[]
+}
+
+export function WorkloadView() {
+  const { data, loading, error, reload } = useAsync(() => api<Workload>('/gradebook/workload'), [])
+  if (loading && !data) return <LoadingState />
+  if (error || !data) return <ErrorState error={error} onRetry={reload} />
+  return (
+    <Card className="overflow-hidden">
+      <div className="p-4">
+        <p className="text-[13px] font-semibold text-slate-900">Багш бүрийн оролцоо</p>
+        <p className="text-xs text-slate-500">Илгээсэн үнэлгээний тоо, комисст орсон үе шат (●), удирдсан төсөл, бичсэн шүүмж. Excel-ийн «Багш нарын ачаалал» хуудсанд мөн орно.</p>
+      </div>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Багш</Th>
+            <Th className="text-center">Удирдсан</Th>
+            <Th className="text-center">Шүүмж</Th>
+            {data.milestones.map((m) => (
+              <Th key={m.id} className="text-center whitespace-nowrap">
+                {m.name}
+              </Th>
+            ))}
+            <Th className="text-right">Нийт үнэлгээ</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.teachers.map((t) => (
+            <tr key={t.teacher_id} className="hover:bg-paper/60">
+              <Td>
+                <p className="text-[13px] font-medium text-slate-900">{t.full_name}</p>
+                <p className="text-[11px] text-slate-400">{t.position}</p>
+              </Td>
+              <Td className="text-center tabular">{t.advised}</Td>
+              <Td className="text-center tabular">{t.reviews}</Td>
+              {data.milestones.map((m) => {
+                const s = t.stages[String(m.id)]
+                return (
+                  <Td key={m.id} className="text-center tabular">
+                    {s?.evaluations || ''}
+                    {s?.committee && <span className="ml-1 text-brand-600" title="Комисст орсон">●</span>}
+                  </Td>
+                )
+              })}
+              <Td className="text-right font-display font-semibold tabular">{t.total}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Card>
   )
 }

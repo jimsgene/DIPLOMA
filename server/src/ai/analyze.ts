@@ -8,10 +8,43 @@ import Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { Database, Queryable } from '../db/index.ts'
-import { extractText, MIME } from './extract.ts'
+import { extractText } from './extract.ts'
 
 const SYSTEM_CTX = { userId: null, role: 'secretary' as const }
-const MAX_TEXT_CHARS = 400_000
+// Гүнзгий шалгалтад илгээх текстийн дээд хэмжээ (~30–40 мянган токен): зардлыг хязгаарлана
+const MAX_TEXT_CHARS = 90_000
+
+export type CheckKind = 'quick' | 'deep'
+
+/** Материалыг бүлгээр хувааж, шалгуурын түлхүүр үгтэй хамгийн их давхцсан бүлгүүдийг (эх дарааллаар нь) сонгоно. */
+export function relevantSections(text: string, criteria: { name: string; description: string }[], limit = MAX_TEXT_CHARS): { text: string; trimmed: boolean } {
+  if (text.length <= limit) return { text, trimmed: false }
+  const lines = text.split(/\r?\n/)
+  const heading = /^\s*(БҮЛЭГ|Бүлэг|ОРШИЛ|Оршил|ДҮГНЭЛТ|Дүгнэлт|\d+(\.\d+){0,2}\.?)\s+\S/
+  const sections: { start: number; body: string }[] = []
+  let cur: string[] = []
+  for (const line of lines) {
+    if (heading.test(line) && cur.join('\n').length > 400) {
+      sections.push({ start: sections.length, body: cur.join('\n') })
+      cur = []
+    }
+    cur.push(line)
+  }
+  if (cur.length) sections.push({ start: sections.length, body: cur.join('\n') })
+  const keys = keywords(criteria.map((c) => `${c.name} ${c.description}`).join(' ')).map((k) => k.stem)
+  const scored = sections.map((s) => {
+    const low = s.body.toLowerCase()
+    return { ...s, score: keys.filter((k) => low.includes(k)).length / Math.sqrt(Math.max(1, s.body.length / 1000)) }
+  })
+  const chosen = new Set<number>()
+  let size = 0
+  for (const s of [...scored].sort((a, b) => b.score - a.score)) {
+    if (size + s.body.length > limit) continue
+    chosen.add(s.start)
+    size += s.body.length
+  }
+  return { text: sections.filter((s) => chosen.has(s.start)).map((s) => s.body).join('\n…\n'), trimmed: true }
+}
 
 export type Verdict = 'met' | 'partial' | 'missing'
 
@@ -195,12 +228,14 @@ const SYSTEM_PROMPT = `Та Санхүү, эдийн засгийн их сур�
 - verdict: 75%-иас дээш бол met, 40–74% бол partial, 40%-иас доош бол missing.
 - Шалгуур бүрт яг нэг мөр буцаана; criterion_id-г өгөгдсөн жагсаалтаас авна.`
 
-async function claudeCheck(ctx: CheckContext, buffer: Buffer, text: string, config: Config): Promise<AiOutcome> {
+async function claudeCheck(ctx: CheckContext, text: string, config: Config): Promise<AiOutcome> {
   const client = new Anthropic()
   const criteriaList = ctx.criteria
     .map((c) => `- criterion_id ${c.id}: «${c.name}» (дээд оноо ${c.max_score})${c.description ? ` — ${c.description}` : ''}`)
     .join('\n')
-  const truncated = text.length > MAX_TEXT_CHARS
+  // PDF-ийг зураг болгож илгээвэл хуудас бүр олон мянган токен иддэг тул зөвхөн хамааралтай бүлгийн текстийг илгээнэ
+  const picked = relevantSections(text, ctx.criteria)
+  const truncated = picked.trimmed
   const intro = `Үзлэг: ${ctx.milestone.name}
 Дипломын төрөл: ${ctx.thesisType}
 Сэдэв: ${ctx.topicTitle}
@@ -208,19 +243,13 @@ ${ctx.milestone.instructions ? `Үзлэгийн заавар:\n${ctx.milestone.
 Шалгуурууд:
 ${criteriaList}`
 
-  const content: Anthropic.Beta.BetaContentBlockParam[] =
-    ctx.submission.mime_type === MIME.pdf
-      ? [
-          { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buffer.toString('base64') }, title: ctx.submission.file_name },
-          { type: 'text', text: `${intro}\n\nДээрх PDF материалыг шалгуур тус бүрээр үнэлнэ үү.` },
-        ]
-      : [
-          {
-            type: 'text',
-            text: `<material file="${ctx.submission.file_name}">\n${text.slice(0, MAX_TEXT_CHARS)}\n</material>${truncated ? '\n(Материал урт тул эхний хэсгийг өгөв.)' : ''}`,
-          },
-          { type: 'text', text: `${intro}\n\nДээрх материалыг шалгуур тус бүрээр үнэлнэ үү.` },
-        ]
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+    {
+      type: 'text',
+      text: `<material file="${ctx.submission.file_name}">\n${picked.text}\n</material>${truncated ? '\n(Материал урт тул шалгууртай хамгийн их холбоотой бүлгүүдийг өгөв.)' : ''}`,
+    },
+    { type: 'text', text: `${intro}\n\nДээрх материалыг шалгуур тус бүрээр үнэлнэ үү.` },
+  ]
 
   const res = await client.beta.messages.create({
     model: config.aiModel,
@@ -252,7 +281,7 @@ ${criteriaList}`
   return {
     engine: 'claude',
     model: res.model,
-    summary: parsed.summary + (truncated ? ' (Материал урт тул эхний хэсгийг шалгасан.)' : ''),
+    summary: parsed.summary + (truncated ? ' (Материал урт тул шалгууртай холбоотой бүлгүүдийг шалгасан.)' : ''),
     items,
   }
 }
@@ -267,38 +296,67 @@ function friendlyError(err: unknown): string {
   return 'Тодорхойгүй алдаа.'
 }
 
-/** Илгээмжийг шалгаж ai_checks-д хадгална. Алдааг status='failed'-аар тэмдэглэж, throw хийхгүй. */
-export async function runAiCheck(db: Database, config: Config, submissionId: number): Promise<void> {
+/**
+ * Илгээмжийг шалгаж ai_checks-д хадгална. Алдааг status='failed'-аар тэмдэглэж, throw хийхгүй.
+ *  quick — файл бүрт автоматаар, скриптээр (токен зарцуулахгүй)
+ *  deep  — хэрэглэгч хүссэн үед Claude-аар; ижил файл (sha256) өмнө шалгагдсан бол үр дүнг дахин ашиглана
+ */
+export async function runAiCheck(db: Database, config: Config, submissionId: number, kind: CheckKind = 'quick', requestedBy: number | null = null): Promise<void> {
+  const engine = kind === 'deep' ? 'claude' : 'heuristic'
   const ctx = await db.tx(SYSTEM_CTX, async (q) => {
     const c = await loadContext(q, submissionId)
     await q.query(
-      `insert into ai_checks (submission_id, status, engine, model)
-       values ($1, 'running', $2, $3)
-       on conflict (submission_id) do update
-         set status = 'running', engine = excluded.engine, model = excluded.model, error = null,
+      `insert into ai_checks (submission_id, kind, status, engine, model, requested_by)
+       values ($1, $2, 'running', $3, $4, $5)
+       on conflict (submission_id, kind) do update
+         set status = 'running', engine = excluded.engine, model = excluded.model, error = null, requested_by = excluded.requested_by,
              created_at = now(), completed_at = null`,
-      [submissionId, config.aiEngine, config.aiEngine === 'claude' ? config.aiModel : null],
+      [submissionId, kind, engine, kind === 'deep' ? config.aiModel : null, requestedBy],
     )
     return c
   })
+  const save = (outcome: AiOutcome, cached = false) =>
+    db.tx(SYSTEM_CTX, async (q) => {
+      await q.query(
+        `update ai_checks set status = 'done', engine = $3, model = $4, summary = $5, items = $6::jsonb,
+                overall_percent = $7, completed_at = now()
+          where submission_id = $1 and kind = $2`,
+        [submissionId, kind, outcome.engine, outcome.model, outcome.summary, JSON.stringify(outcome.items), overallPercent(outcome.items)],
+      )
+      // Гүнзгий шалгалт бүрийг бүртгэнэ (оюутны хязгаар, зардлын хяналт)
+      if (kind === 'deep') {
+        await q.query(`insert into ai_requests (submission_id, kind, requested_by, cached) values ($1, 'deep', $2, $3)`, [submissionId, requestedBy, cached])
+      }
+    })
   try {
     if (!ctx.criteria.length) throw new Error('Энэ үзлэгт тухайн төрлийн шалгуур тохируулаагүй байна.')
+    if (kind === 'deep') {
+      // Ижил файлыг ижил шалгуураар өмнө шалгасан бол Claude-г дахин дуудахгүй
+      const cached = await db.tx(SYSTEM_CTX, (q) =>
+        q.query<{ summary: string; items: AiItem[]; model: string | null }>(
+          `select a.summary, a.items, a.model from ai_checks a
+             join submissions s2 on s2.id = a.submission_id
+             join submissions s1 on s1.id = $1
+            where a.kind = 'deep' and a.status = 'done' and a.submission_id <> $1
+              and s2.file_hash = s1.file_hash and s1.file_hash is not null and s2.milestone_id = s1.milestone_id
+            order by a.completed_at desc limit 1`,
+          [submissionId],
+        ),
+      )
+      if (cached.rows[0]) {
+        await save({ engine: 'claude', model: cached.rows[0].model, summary: cached.rows[0].summary, items: cached.rows[0].items }, true)
+        return
+      }
+      if (config.aiEngine !== 'claude') throw new Error('Гүнзгий AI шалгалт тохируулаагүй байна (ANTHROPIC_API_KEY). Скриптийн шалгалтын үр дүнг ашиглана уу.')
+    }
     const buffer = await readFile(join(config.uploadDir, ctx.submission.storage_key))
     const { text, pages } = await extractText(buffer, ctx.submission.mime_type)
-    const outcome =
-      config.aiEngine === 'claude' ? await claudeCheck(ctx, buffer, text, config) : heuristicCheck(text, ctx.criteria, pages)
-    await db.tx(SYSTEM_CTX, (q) =>
-      q.query(
-        `update ai_checks set status = 'done', engine = $2, model = $3, summary = $4, items = $5::jsonb,
-                overall_percent = $6, completed_at = now()
-          where submission_id = $1`,
-        [submissionId, outcome.engine, outcome.model, outcome.summary, JSON.stringify(outcome.items), overallPercent(outcome.items)],
-      ),
-    )
+    await save(kind === 'deep' ? await claudeCheck(ctx, text, config) : heuristicCheck(text, ctx.criteria, pages))
   } catch (err) {
     await db.tx(SYSTEM_CTX, (q) =>
-      q.query(`update ai_checks set status = 'failed', error = $2, completed_at = now() where submission_id = $1`, [
+      q.query(`update ai_checks set status = 'failed', error = $3, completed_at = now() where submission_id = $1 and kind = $2`, [
         submissionId,
+        kind,
         friendlyError(err),
       ]),
     )
@@ -309,8 +367,8 @@ export async function runAiCheck(db: Database, config: Config, submissionId: num
 export function createAiQueue(db: Database, config: Config) {
   const pending = new Set<Promise<void>>()
   return {
-    enqueue(submissionId: number) {
-      const p = runAiCheck(db, config, submissionId).finally(() => pending.delete(p))
+    enqueue(submissionId: number, kind: CheckKind = 'quick', requestedBy: number | null = null) {
+      const p = runAiCheck(db, config, submissionId, kind, requestedBy).finally(() => pending.delete(p))
       pending.add(p)
       return p
     },

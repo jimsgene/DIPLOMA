@@ -8,6 +8,11 @@ import { asUser, requireAuth } from '../auth/middleware.ts'
 import { checkPassword, DUMMY_HASH, hashPassword, signToken } from '../auth/tokens.ts'
 import { changePasswordSchema, loginSchema, updateMeSchema, USER_COLUMNS } from './schemas.ts'
 
+// Төгсөлтийн нарийн бичгээр томилогдсон багшийн ажиллах эрх
+const ME_COLUMNS = `${USER_COLUMNS},
+  (select case when users.role = 'advisor' then 'secretary' else users.role::text end
+     from academic_years y where y.is_active and y.secretary_id = users.id) as acting_role`
+
 export function authRouter(db: Database, config: Config, limiter: LoginLimiter): Router {
   const r = Router()
   const auth = requireAuth(db, config.jwtSecret)
@@ -32,12 +37,12 @@ export function authRouter(db: Database, config: Config, limiter: LoginLimiter):
     }
     if (!u.is_active) throw new HttpError(403, 'inactive', 'Таны бүртгэл идэвхгүй байна. Тэнхимийн нарийн бичигт хандана уу.')
     limiter.reset(email)
-    const user = await db.tx(ANONYMOUS, (q) => q.query(`select ${USER_COLUMNS} from users where id = $1`, [u.id]))
+    const user = await db.tx(ANONYMOUS, (q) => q.query(`select ${ME_COLUMNS} from users where id = $1`, [u.id]))
     res.json({ token: signToken(config.jwtSecret, config.jwtExpiresIn, u.id, u.role), user: user.rows[0] })
   })
 
   r.get('/me', auth, async (req, res) => {
-    const { rows } = await asUser(db, req, (q) => q.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user!.id]))
+    const { rows } = await asUser(db, req, (q) => q.query(`select ${ME_COLUMNS} from users where id = $1`, [req.user!.id]))
     res.json({ user: rows[0] })
   })
 
@@ -48,7 +53,7 @@ export function authRouter(db: Database, config: Config, limiter: LoginLimiter):
     const sets = keys.map((k, i) => `${k} = $${i + 1}`)
     const params: unknown[] = [...keys.map((k) => v[k]), req.user!.id]
     const { rows } = await asUser(db, req, (q) =>
-      q.query(`update users set ${sets.join(', ')} where id = $${params.length} returning ${USER_COLUMNS}`, params),
+      q.query(`update users set ${sets.join(', ')} where id = $${params.length} returning ${ME_COLUMNS}`, params),
     )
     res.json({ user: rows[0] })
   })

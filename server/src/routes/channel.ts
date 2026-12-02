@@ -77,7 +77,7 @@ export function channelRouter(db: Database, config: Config): Router {
              from milestones m
              join projects pr on pr.id = $2
              left join lateral (select s.* from submissions s where s.project_id = $2 and s.milestone_id = m.id order by s.version desc limit 1) ls on true
-             left join ai_checks a on a.submission_id = ls.id
+             left join v_ai_best a on a.submission_id = ls.id
              left join v_milestone_scores v on v.project_id = $2 and v.milestone_id = m.id
             where m.id = any($1::bigint[])`,
           [milestoneIds, projectId],
@@ -95,7 +95,7 @@ export function channelRouter(db: Database, config: Config): Router {
              from milestones m
              left join projects p on p.academic_year_id = m.academic_year_id and p.status = 'approved' and can_view_project(p.id, $2, $3)
              left join submissions s on s.project_id = p.id and s.milestone_id = m.id
-             left join ai_checks a on a.submission_id = s.id and a.status = 'done'
+             left join v_ai_best a on a.submission_id = s.id and a.status = 'done'
              left join evaluations e on e.project_id = p.id and e.milestone_id = m.id
             where m.id = any($1::bigint[])
             group by m.id`,

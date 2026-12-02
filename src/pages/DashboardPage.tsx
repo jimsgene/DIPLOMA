@@ -17,7 +17,7 @@ import { useProfile } from '@/auth/AuthProvider'
 import { Badge, Card, CardBody, CardHeader, ErrorState, LoadingState, Notice, ProgressBar, ScoreRing, StatCard } from '@/components/ui'
 import { api } from '@/lib/http'
 import { MANAGER_ROLES, PROJECT_STATUS, ROLE_LABEL } from '@/lib/labels'
-import { daysUntil, dueLabel, useMeta } from '@/lib/meta'
+import { cohortLabel, daysUntil, dueLabel, useMeta } from '@/lib/meta'
 import type { Project, StaffAssignment, StudentAssignment } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatLongDate, formatScore } from '@/lib/utils'
@@ -41,7 +41,7 @@ function Hero({ title, children, aside }: { title: string; children?: React.Reac
         <div className="max-w-2xl">
           <p className="text-[13px] text-slate-400">
             {formatLongDate()} · {ROLE_LABEL[profile.role]}
-            {meta?.year ? ` · ${meta.year.name} оны ${meta.year.semester === 1 ? 'намар' : 'хавар'}` : ''}
+            {meta?.year ? ` · ${cohortLabel(meta.year)}` : ''}
           </p>
           <h1 className="mt-3 font-display text-[28px] leading-tight font-semibold sm:text-[34px]">
             {greeting()}, <span className="text-accent-400">{profile.full_name.split(/[\s.]+/).filter(Boolean).slice(-1)[0]}</span>

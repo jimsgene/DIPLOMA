@@ -230,7 +230,25 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
             <Lock className="size-3" /> Зөвхөн багш нарт
           </Badge>
         )}
+        {staff && (t.similar?.length ?? 0) > 0 && (
+          <span title={`Төстэй: ${t.similar!.map((x) => `«${x.title}»`).join(', ')}`}>
+            <Badge tone="amber">Давхцаж магадгүй</Badge>
+          </span>
+        )}
       </div>
+      {staff && (t.similar?.length ?? 0) > 0 && (
+        <p className="mt-2 text-xs text-accent-600">
+          Төстэй сэдэв:{' '}
+          {t.similar!.map((x, i) => (
+            <span key={x.id}>
+              {i > 0 && ', '}
+              <Link to={`/topics/${x.id}`} className="underline">
+                {x.title}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
       <Link to={`/topics/${t.id}`} className="mt-3 font-display text-[16px] leading-snug font-semibold text-navy-900 group-hover:text-brand-700">
         {t.title}
       </Link>

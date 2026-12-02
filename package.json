@@ -19,7 +19,8 @@
     "api:db:create": "tsx server/src/db/create.ts",
     "api:import:teachers": "tsx server/src/db/import-teachers.ts",
     "api:import:topics": "tsx server/src/db/import-topics.ts",
-    "api:clean-demo": "tsx server/src/db/clean-demo.ts"
+    "api:clean-demo": "tsx server/src/db/clean-demo.ts",
+    "start": "concurrently -k -n API,WEB -c blue,magenta \"npm:api:dev\" \"npm:dev\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
@@ -59,6 +60,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.1.0",
     "dotenv": "^18.0.10",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",

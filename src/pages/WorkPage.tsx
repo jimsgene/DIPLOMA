@@ -20,7 +20,7 @@ import {
 } from '@/components/ui'
 import { AiReport, CommentThread, FileChip, FileDropzone } from '@/components/workflow'
 import { api, fetchFileUrl } from '@/lib/http'
-import { dueLabel, daysUntil, fileSize, timeAgo } from '@/lib/meta'
+import { dueLabel, daysUntil, fileSize, timeAgo, useMeta } from '@/lib/meta'
 import type { AiCheck, Submission, WorkPageData } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, errorMessage, formatDateTime, formatScore, genitive } from '@/lib/utils'
@@ -73,7 +73,8 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
   const me = useProfile()
   const toast = useToast()
   const mine = data.evaluations.find((e) => e.evaluator_id === me.id)
-  const latestAi = data.submissions[0]?.ai
+  // Гүнзгий (Claude) шалгалт амжилттай бол түүний саналыг, үгүй бол скриптийн шалгалтын саналыг ашиглана
+  const latestAi = data.submissions[0]?.ai_deep?.status === 'done' ? data.submissions[0].ai_deep : data.submissions[0]?.ai
   const locked = mine?.status === 'submitted' && me.role !== 'secretary'
   const [scores, setScores] = useState<Record<number, string>>(() =>
     Object.fromEntries(data.criteria.map((c) => [c.id, mine?.scores.find((s) => s.criterion_id === c.id)?.score?.toString() ?? ''])),
@@ -235,6 +236,7 @@ export function WorkPage() {
   const { projectId, milestoneId } = useParams()
   const me = useProfile()
   const toast = useToast()
+  const { meta } = useMeta()
   const { data, loading, error, reload } = useAsync(
     () => api<WorkPageData>(`/projects/${projectId}/milestones/${milestoneId}`),
     [projectId, milestoneId],
@@ -246,7 +248,7 @@ export function WorkPage() {
   const [rerunning, setRerunning] = useState(false)
 
   const selected = useMemo(() => data?.submissions.find((s) => s.id === selectedId) ?? data?.submissions[0] ?? null, [data, selectedId])
-  const aiBusy = data?.submissions.some((s) => s.ai && (s.ai.status === 'pending' || s.ai.status === 'running'))
+  const aiBusy = data?.submissions.some((s) => [s.ai, s.ai_deep].some((a) => a && (a.status === 'pending' || a.status === 'running')))
 
   // AI шалгалт дуустал 3 секунд тутам шинэчилнэ
   useEffect(() => {
@@ -285,10 +287,11 @@ export function WorkPage() {
     }
   }
 
-  async function rerun(id: number) {
+  async function rerun(id: number, kind: 'quick' | 'deep' = 'quick') {
     setRerunning(true)
     try {
-      await api<{ ai: AiCheck }>(`/submissions/${id}/ai-check`, { method: 'POST' })
+      await api<{ ai: AiCheck }>(`/submissions/${id}/ai-check`, { method: 'POST', body: { kind } })
+      if (kind === 'deep') toast.success('Гүнзгий AI шалгалт эхэллээ. Хэдэн минут болно.')
       await reload()
     } catch (e) {
       toast.error(errorMessage(e))
@@ -452,7 +455,29 @@ export function WorkPage() {
                 </h2>
                 <span className="text-xs text-slate-500">· {selected.version}-р хувилбар</span>
               </div>
-              <AiReport check={selected.ai} onRerun={() => void rerun(selected.id)} rerunning={rerunning} />
+              <p className="mb-3 text-[13px] text-slate-500">
+                Скриптийн шалгалт нь файл бүрт автоматаар, үнэгүй ажиллана: шалгуурын ойлголтууд материалд байгаа эсэхийг тоолно. Агуулгын чанарыг Claude-ийн гүнзгий шалгалт үнэлнэ.
+              </p>
+              <AiReport check={selected.ai} onRerun={() => void rerun(selected.id, 'quick')} rerunning={rerunning} compact={Boolean(selected.ai_deep?.status === 'done')} />
+              <div className="mt-4">
+                {selected.ai_deep ? (
+                  <AiReport check={selected.ai_deep} onRerun={isStudent ? undefined : () => void rerun(selected.id, 'deep')} rerunning={rerunning} />
+                ) : (
+                  <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-ai-100 bg-ai-50/40 px-5 py-4">
+                    <div className="min-w-0 flex-1 text-[13.5px] text-slate-600">
+                      <p className="font-semibold text-ai-600">Гүнзгий AI шалгалт (Claude)</p>
+                      <p>
+                        Бүлэг бүрийн агуулгыг уншиж, нотолгоо, зөвлөмж гаргана.
+                        {isStudent ? ' Нэг үзлэгт 2 удаа хүснэ.' : ''}
+                        {meta?.ai_engine !== 'claude' ? ' Одоогоор тохируулаагүй (ANTHROPIC_API_KEY).' : ''}
+                      </p>
+                    </div>
+                    <Button variant="ai" size="sm" onClick={() => void rerun(selected.id, 'deep')} loading={rerunning} disabled={meta?.ai_engine !== 'claude'} icon={<Sparkles className="size-3.5" />}>
+                      Гүнзгий шалгах
+                    </Button>
+                  </div>
+                )}
+              </div>
             </section>
           )}
 

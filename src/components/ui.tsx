@@ -341,7 +341,7 @@ export function AiBadge({ engine, className }: { engine?: 'claude' | 'heuristic'
   return (
     <span className={cn('inline-flex items-center gap-1 rounded-full bg-ai-50 px-2 py-0.5 text-[11px] font-semibold text-ai-600', className)}>
       <Sparkles className="size-3" aria-hidden />
-      {engine === 'heuristic' ? 'Автомат шалгалт' : 'AI шалгалт'}
+      {engine === 'heuristic' ? 'Скриптийн шалгалт' : 'AI шалгалт · Claude'}
     </span>
   )
 }

@@ -46,3 +46,9 @@ export function timeAgo(value: string): string {
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} өдрийн өмнө`
   return new Date(value).toLocaleDateString('mn-MN')
 }
+
+/** «2026-2027 · Өвлийн төгсөлт» */
+export function cohortLabel(year: { name: string; semester: number } | null | undefined): string {
+  if (!year) return ''
+  return `${year.name} · ${year.semester === 1 ? 'Өвлийн' : 'Хаврын'} төгсөлт`
+}

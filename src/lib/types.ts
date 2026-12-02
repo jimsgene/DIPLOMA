@@ -14,6 +14,10 @@ export interface User {
   degree?: string | null
   office?: string | null
   has_photo?: boolean
+  /** Төгсөлтийн нарийн бичгээр томилогдсон бол 'secretary' */
+  acting_role?: AppRole | null
+  /** Бүртгэл дээрх жинхэнэ эрх */
+  base_role?: AppRole
   is_active: boolean
   created_at: string
   updated_at: string
@@ -45,7 +49,22 @@ export interface Milestone {
 }
 
 export interface Meta {
-  year: { id: number; name: string; semester: number; start_date: string; end_date: string; registration_open: boolean } | null
+  year: {
+    id: number
+    name: string
+    semester: number
+    start_date: string
+    end_date: string
+    registration_open: boolean
+    review_days_before: number
+    grades_status: 'open' | 'checked' | 'approved'
+    grades_checked_at: string | null
+    grades_approved_at: string | null
+    grades_checked_by_name: string | null
+    grades_approved_by_name: string | null
+    secretary_id: number | null
+    secretary_name: string | null
+  } | null
   thesis_types: ThesisType[]
   advisors: { id: number; full_name: string; position: string | null; role: AppRole }[]
   milestones: Milestone[]
@@ -80,6 +99,8 @@ export interface Topic {
   /** Зөвхөн оюутанд: энэ сэдэв минийх эсэх, өөр оюутан сонгосон эсэх */
   is_mine?: boolean
   is_taken?: boolean
+  /** Зөвхөн багш нарт: нэр нь төстэй сэдвүүд (давхцал) */
+  similar?: { id: number; title: string; score: number }[]
   proposed_by: number
   proposed_by_name: string
   proposed_by_role: AppRole
@@ -127,6 +148,15 @@ export interface Project {
   reviewer_name: string | null
   review_status: 'draft' | 'submitted' | null
   review_due: string | null
+  review_by_advisor: boolean | null
+  pre_defense_result: 'passed' | 'failed' | null
+  pre_defense_note: string | null
+  pre_defense_decided_at: string | null
+  hardcopy_received_at: string | null
+  hardcopy_note: string | null
+  advisor_reference: string
+  advisor_reference_at: string | null
+  plan_status: 'draft' | 'submitted' | 'approved' | 'returned' | null
   total_points: number | null
   max_points: number | null
   missing_count: number | null
@@ -197,7 +227,10 @@ export interface Submission {
   created_at: string
   is_late: boolean | null
   uploaded_by_name: string
+  /** Скриптийн (хурдан) шалгалт — файл бүрт автоматаар */
   ai: AiCheck | null
+  /** Claude-ийн гүнзгий шалгалт — хүссэн үед */
+  ai_deep: AiCheck | null
 }
 
 export interface Criterion {
@@ -230,6 +263,7 @@ export interface Evaluation {
   submitted_at: string | null
   updated_at: string
   scores: { criterion_id: number; score: number; comment: string }[]
+  external_evaluator?: string | null
 }
 
 export interface WorkPageData {
@@ -294,4 +328,30 @@ export interface AppNotification {
   link: string | null
   read_at: string | null
   created_at: string
+}
+
+export interface PlanItem {
+  title: string
+  due?: string | null
+  done: boolean
+}
+
+export interface ProjectPlan {
+  project_id: number
+  items: PlanItem[]
+  status: 'draft' | 'submitted' | 'approved' | 'returned'
+  advisor_comment: string | null
+  submitted_at: string | null
+  decided_at: string | null
+}
+
+export interface ScheduleRow {
+  project_id: number
+  title: string
+  advisor_name: string | null
+  members: string | null
+  pre_defense_result: 'passed' | 'failed' | null
+  starts_at: string | null
+  ends_at: string | null
+  room: string | null
 }

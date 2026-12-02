@@ -34,7 +34,16 @@ export function metaRouter(db: Database, config: Config): Router {
 
   r.get('/meta', auth, async (req, res) => {
     const data = await asUser(db, req, async (q) => {
-      const year = await q.query(`select id, name, semester, start_date, end_date, registration_open from academic_years where is_active limit 1`)
+      const year = await q.query(
+        `select y.id, y.name, y.semester, y.start_date, y.end_date, y.registration_open, y.review_days_before,
+                y.grades_status, y.grades_checked_at, y.grades_approved_at,
+                y.secretary_id, s.full_name as secretary_name, ch.full_name as grades_checked_by_name, ap.full_name as grades_approved_by_name
+           from academic_years y
+           left join users s on s.id = y.secretary_id
+           left join users ch on ch.id = y.grades_checked_by
+           left join users ap on ap.id = y.grades_approved_by
+          where y.is_active limit 1`,
+      )
       const types = await q.query(`select code, name, min_members, max_members from thesis_types order by name`)
       const staff = await q.query(
         `select id, full_name, position, role from users where role in ('advisor', 'head') and is_active order by full_name`,
@@ -184,10 +193,35 @@ export function metaRouter(db: Database, config: Config): Router {
   })
 
   r.patch('/years/active', auth, requireRole('head', 'secretary'), async (req, res) => {
-    const v = z.object({ registration_open: z.boolean() }).parse(req.body)
+    const v = z
+      .object({
+        registration_open: z.boolean(),
+        secretary_id: z.number().int().positive().nullable(),
+        review_days_before: z.number().int().min(0).max(30),
+      })
+      .partial()
+      .refine((x) => Object.keys(x).length > 0, { error: 'Өөрчлөх талбар алга.' })
+      .parse(req.body)
+    // Нарийн бичгийг зөвхөн эрхлэгч (эсвэл системийн нарийн бичгийн бүртгэл) томилно; томилогдсон багш өөрийгөө солихгүй
+    if (v.secretary_id !== undefined && req.user!.base_role !== 'head' && req.user!.base_role !== 'secretary') {
+      throw forbidden('Нарийн бичгийг тэнхимийн эрхлэгч томилно.')
+    }
     await asUser(db, req, async (q) => {
       const year = await activeYear(q)
-      await q.query(`update academic_years set registration_open = $2 where id = $1`, [year.id, v.registration_open])
+      const sets: string[] = []
+      const params: unknown[] = [year.id]
+      for (const [k, val] of Object.entries(v)) {
+        params.push(val)
+        sets.push(`${k} = $${params.length}`)
+      }
+      await q.query(`update academic_years set ${sets.join(', ')} where id = $1`, params)
+      if (v.secretary_id) {
+        await notify(q, [v.secretary_id], {
+          kind: 'secretary',
+          title: `Таныг ${year.name} оны ${year.semester === 1 ? 'өвлийн' : 'хаврын'} төгсөлтийн нарийн бичгээр томиллоо`,
+          link: '/settings',
+        }, req.user!.id)
+      }
     })
     res.status(204).end()
   })

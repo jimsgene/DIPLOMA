@@ -9,6 +9,9 @@ export interface AuthUser {
   full_name: string
   role: Role
   student_code: string | null
+  /** Хэрэглэгчийн бүртгэл дээрх эрх (төгсөлтийн нарийн бичгээр томилогдсон бол role нь 'secretary') */
+  base_role: Role
+  is_cohort_secretary: boolean
 }
 
 declare module 'express-serve-static-core' {
@@ -26,7 +29,9 @@ export function requireAuth(db: Database, jwtSecret: string): RequestHandler {
     if (!payload) return next(unauthorized())
     const { rows } = await db.tx(ANONYMOUS, (q) =>
       q.query<AuthUser & { is_active: boolean }>(
-        `select id, email, full_name, role, student_code, is_active from users where id = $1`,
+        `select id, email, full_name, role, student_code, is_active,
+                exists (select 1 from academic_years y where y.is_active and y.secretary_id = users.id) as is_cohort_secretary
+           from users where id = $1`,
         [Number(payload.sub)],
       ),
     )
@@ -34,7 +39,17 @@ export function requireAuth(db: Database, jwtSecret: string): RequestHandler {
     if (!u || !u.is_active) return next(unauthorized('Таны бүртгэл идэвхгүй эсвэл устгагдсан байна.'))
     // Эрх өөрчлөгдсөн бол хуучин токен хүчингүй (FR-03)
     if (u.role !== payload.role) return next(unauthorized('Таны эрх өөрчлөгдсөн тул дахин нэвтэрнэ үү.'))
-    req.user = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, student_code: u.student_code }
+    // Төгсөлтийн нарийн бичгээр томилогдсон багш энэ улиралд нарийн бичгийн эрхээр ажиллана
+    const acting: Role = u.is_cohort_secretary && u.role === 'advisor' ? 'secretary' : u.role
+    req.user = {
+      id: u.id,
+      email: u.email,
+      full_name: u.full_name,
+      role: acting,
+      base_role: u.role,
+      is_cohort_secretary: u.is_cohort_secretary,
+      student_code: u.student_code,
+    }
     next()
   }
 }

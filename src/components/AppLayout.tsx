@@ -13,6 +13,7 @@ import {
   LogOut,
   MessagesSquare,
   Contact,
+  CalendarClock as CalendarClockIcon,
   Menu,
   Settings2,
   Sheet,
@@ -25,7 +26,7 @@ import { useAuth, useProfile } from '@/auth/AuthProvider'
 import { PersonAvatar } from '@/components/PersonAvatar'
 import { api } from '@/lib/http'
 import { ROLE_LABEL } from '@/lib/labels'
-import { useMeta, timeAgo } from '@/lib/meta'
+import { cohortLabel, useMeta, timeAgo } from '@/lib/meta'
 import type { AppNotification, AppRole } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +45,7 @@ const I = {
   dashboard: { to: '/', label: 'Нүүр', icon: LayoutDashboard, end: true },
   channel: { to: '/channel', label: 'Үндсэн суваг', icon: MessagesSquare },
   teachers: { to: '/teachers', label: 'Багш нар', icon: Contact },
+  schedule: { to: '/schedule', label: 'Хуваарь, протокол', icon: CalendarClockIcon },
   registration: { to: '/registration', label: 'Төгсөгчийн бүртгэл', icon: FileSignature },
   registrations: { to: '/registrations', label: 'Төгсөгчдийн бүртгэл', icon: FileSignature },
   topics: { to: '/topics', label: 'Сэдвийн сан', icon: Lightbulb },
@@ -60,18 +62,18 @@ const NAV: Record<AppRole, NavGroup[]> = {
   student: [{ items: [I.dashboard, I.channel, I.registration, I.topics, I.teachers, I.myThesis, I.assignments] }],
   advisor: [
     { items: [I.dashboard, I.channel] },
-    { title: 'Ажил', items: [I.assignments, I.projects, I.topics, I.gradebook] },
+    { title: 'Ажил', items: [I.assignments, I.projects, I.topics, I.schedule, I.gradebook] },
     { title: 'Бусад', items: [I.registrations, I.reviews, I.teachers] },
   ],
   reviewer: [{ items: [I.dashboard, I.channel, I.reviews, I.assignments] }],
   head: [
     { items: [I.dashboard, I.channel] },
-    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments] },
+    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
   secretary: [
     { items: [I.dashboard, I.channel] },
-    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments] },
+    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
 }
@@ -95,7 +97,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       {meta?.year && (
         <div className="relative mx-4 mb-3 flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2 text-[12px] text-slate-300 ring-1 ring-white/10">
           <CalendarRange className="size-3.5 text-accent-400" aria-hidden />
-          {meta.year.name} оны {meta.year.semester === 1 ? 'намар' : 'хавар'}
+          {cohortLabel(meta.year)}
         </div>
       )}
       <nav className="relative flex-1 overflow-y-auto px-3 py-2" aria-label="Үндсэн цэс">
@@ -138,7 +140,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <PersonAvatar id={profile.id} name={profile.full_name} hasPhoto={profile.has_photo} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-[13px] font-medium text-white">{profile.full_name}</p>
-            <p className="truncate text-[11px] text-slate-400">{ROLE_LABEL[profile.role]}</p>
+            <p className="truncate text-[11px] text-slate-400">
+              {profile.acting_role && profile.base_role && profile.base_role !== profile.role ? `${ROLE_LABEL[profile.base_role]} · нарийн бичиг` : ROLE_LABEL[profile.role]}
+            </p>
           </div>
           <UserCircle className="size-4 text-slate-500" aria-hidden />
         </NavLink>
