@@ -109,14 +109,14 @@ export function Field({
 
 // ------------------------------------------------------------------ Card
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn('rounded-lg border border-line bg-white', className)}>{children}</section>
+  return <section className={cn('rounded-t-none rounded-b-[5px] border-t-[5px] border-t-brand-600 bg-white shadow-card', className)}>{children}</section>
 }
 
 export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3">
+    <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
       <div className="min-w-0">
-        <h2 className="text-base font-bold text-navy-900">{title}</h2>
+        <h2 className="text-base font-bold text-heading">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -131,9 +131,9 @@ export function CardBody({ className, children }: { className?: string; children
 // ------------------------------------------------------------------ Page header
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted px-5 py-5 animate-rise sm:px-6">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 animate-rise">
       <div className="min-w-0">
-        <h1 className="text-[22px] leading-tight font-bold text-black sm:text-[26px]">{title}</h1>
+        <h1 className="text-[22px] leading-tight font-bold text-heading sm:text-2xl">{title}</h1>
         {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed font-semibold text-slate-500 sm:text-[15px]">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -264,9 +264,9 @@ export function StatCard({
   }[tone]
   return (
     <div className="group rounded-lg border border-line bg-white px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] text-slate-500">{label}</p>
+      <div className="flex items-center gap-2.5">
         {icon && <span className={cn('rounded-lg p-1.5', iconTone)}>{icon}</span>}
+        <p className="text-sm font-semibold text-heading">{label}</p>
       </div>
       <p className="mt-3 text-[28px] leading-none font-bold text-navy-900 tabular">{value}</p>
       {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
@@ -421,7 +421,7 @@ export function Dialog({
   description?: ReactNode
   children?: ReactNode
   footer?: ReactNode
-  size?: 'md' | 'lg' | 'xl'
+  size?: 'md' | 'lg' | 'xl' | 'full'
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -439,7 +439,7 @@ export function Dialog({
       }}
       className={cn(
         'm-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-white p-0 text-slate-800 shadow-2xl',
-        { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size],
+        { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', full: 'max-w-6xl' }[size],
       )}
     >
       {open && (
@@ -453,7 +453,7 @@ export function Dialog({
               <X className="size-4" />
             </button>
           </div>
-          {children && <div className="max-h-[68vh] overflow-y-auto px-6 pb-5">{children}</div>}
+          {children && <div className={cn('overflow-y-auto px-6 pb-5', size === 'full' ? 'max-h-[80vh]' : 'max-h-[68vh]')}>{children}</div>}
           {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-paper px-6 py-3.5">{footer}</div>}
         </div>
       )}
@@ -527,9 +527,9 @@ export function Td({ children, className, ...props }: { children?: ReactNode; cl
 // ------------------------------------------------------------------ Definition list
 export function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
+    <div className="grid gap-1 py-3 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)] sm:gap-4">
       <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className="text-sm whitespace-pre-line text-slate-900">{children}</dd>
+      <dd className="min-w-0 text-sm whitespace-pre-line text-slate-900 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   )
 }

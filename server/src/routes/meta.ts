@@ -113,7 +113,7 @@ export function metaRouter(db: Database, config: Config): Router {
     const buffer = await getStorage(config).get(key).catch(() => {
       throw notFound('Зураг серверт олдсонгүй.')
     })
-    res.setHeader('Content-Type', key.endsWith('.png') ? 'image/png' : 'image/jpeg')
+    res.setHeader('Content-Type', key.endsWith('.png') ? 'image/png' : key.endsWith('.webp') ? 'image/webp' : 'image/jpeg')
     res.setHeader('Cache-Control', 'private, max-age=3600')
     res.send(buffer)
   })

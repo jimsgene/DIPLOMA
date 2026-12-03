@@ -41,6 +41,14 @@ const fakeMs: MicrosoftAuth = {
   },
 }
 
+// Хуурамч имэйл илгээгч: OTP-г шалгахад
+const sentMail: { to: string; subject: string; html: string }[] = []
+const fakeMailer: Mailer = {
+  async send(to, subject, html) {
+    sentMail.push({ to, subject, html })
+  },
+}
+
 let db: Database
 let app: ReturnType<typeof createApp>
 const ids: Record<string, number> = {}
@@ -72,6 +80,16 @@ async function msLogin(id: MicrosoftIdentity) {
   assert.equal(cb.status, 302)
   return cb.headers.location as string
 }
+/** exchange → Outlook руу очсон OTP → verify */
+async function msFinish(loc: string) {
+  const ex = await request(app).post('/api/auth/microsoft/exchange').send({ code: loc.split('#ms=')[1] })
+  assert.equal(ex.status, 200, JSON.stringify(ex.body))
+  assert.equal(ex.body.otp_required, true)
+  const otp = sentMail.at(-1)!.subject.match(/(\d{6})/)![1]
+  const v = await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp })
+  assert.equal(v.status, 200, JSON.stringify(v.body))
+  return v
+}
 const ident = (email: string, oid = `oid-${email}`, tenantId = TENANT): MicrosoftIdentity => ({ oid, tenantId, email, name: 'Тест' })
 
 before(async () => {
@@ -81,7 +99,7 @@ before(async () => {
   ids.adv = await addUser('teacher@ufe.edu.mn', 'advisor')
   ids.off = await addUser('gone@ufe.edu.mn', 'student', false)
   ids.demo = await addUser('demo@example.com', 'student')
-  app = createApp({ db, config, microsoft: fakeMs })
+  app = createApp({ db, config, microsoft: fakeMs, mailer: fakeMailer })
 })
 after(async () => {
   await db.close()
@@ -90,6 +108,9 @@ after(async () => {
 describe('Microsoft 365-аар нэвтрэх', () => {
   test('идэвхтэй эсэх', async () => {
     assert.deepEqual((await request(app).get('/api/auth/providers')).body, { microsoft: true, password_reset: false, signup: false, signup_domains: [] })
+    // Имэйл илгээгчгүй бол OTP илгээж чадахгүй тул Microsoft нэвтрэлт идэвхгүй
+    const noMail = createApp({ db, config, microsoft: fakeMs, mailer: null })
+    assert.equal((await request(noMail).get('/api/auth/providers')).body.microsoft, false)
     const off = createApp({ db, config: loadConfig({ JWT_SECRET: 'test-secret-0123456789-abcdefghijklmnop' }) })
     assert.deepEqual((await request(off).get('/api/auth/providers')).body, { microsoft: false, password_reset: false, signup: false, signup_domains: [] })
     const r = await request(off).get('/api/auth/microsoft/start')
@@ -104,8 +125,22 @@ describe('Microsoft 365-аар нэвтрэх', () => {
     const code = loc.split('#ms=')[1]
     const ex = await request(app).post('/api/auth/microsoft/exchange').send({ code })
     assert.equal(ex.status, 200, JSON.stringify(ex.body))
-    assert.equal(ex.body.user.id, ids.stu)
-    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${ex.body.token}`)
+    assert.equal(ex.body.token, undefined, 'OTP-гүйгээр токен өгөхгүй')
+    assert.equal(ex.body.email, 'b2*******@ufe.edu.mn')
+    const mail = sentMail.at(-1)!
+    assert.equal(mail.to, 'b23fa0001@ufe.edu.mn')
+    const otp = mail.subject.match(/(\d{6})/)![1]
+    assert.ok(mail.html.includes(otp))
+    // Буруу код → 400, зөв код → JWT
+    const wrong = await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp === '000000' ? '111111' : '000000' })
+    assert.equal(wrong.status, 400)
+    assert.equal(wrong.body.error.fields.code, 'Код буруу байна.')
+    const v = await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp })
+    assert.equal(v.status, 200, JSON.stringify(v.body))
+    assert.equal(v.body.user.id, ids.stu)
+    // OTP нэг л удаа
+    assert.equal((await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp })).status, 401)
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${v.body.token}`)
     assert.equal(me.status, 200)
     const { rows } = await db.tx(ANONYMOUS, (q) => q.query<{ ms_oid: string }>(`select ms_oid from users where id = $1`, [ids.stu]))
     assert.equal(rows[0].ms_oid, 'oid-b23fa0001@ufe.edu.mn')
@@ -135,8 +170,7 @@ describe('Microsoft 365-аар нэвтрэх', () => {
     )
     const loc = await msLogin({ ...ident('b23fa0777@ufe.edu.mn'), name: 'Шинэ Оюутан' })
     assert.match(loc, /#ms=/)
-    const ex = await request(app).post('/api/auth/microsoft/exchange').send({ code: loc.split('#ms=')[1] })
-    assert.equal(ex.status, 200, JSON.stringify(ex.body))
+    const ex = await msFinish(loc)
     assert.equal(ex.body.user.role, 'student')
     assert.equal(ex.body.user.student_code, 'B23FA0777')
     assert.equal(ex.body.user.full_name, 'Шинэ Оюутан')
@@ -157,6 +191,27 @@ describe('Microsoft 365-аар нэвтрэх', () => {
     // state нэг л удаа ашиглагдана
     r = await request(app).get(`/api/auth/microsoft/callback?code=unknown-code&state=${state}`)
     assert.match(r.headers.location, /#ms_error=state$/)
+  })
+
+  test('OTP: 5 удаа буруу оруулбал хүчингүй болно; хугацаа дуусна; илгээж чадахгүй бол алдаа', async () => {
+    let ex = await request(app).post('/api/auth/microsoft/exchange').send({ code: (await msLogin(ident('teacher@ufe.edu.mn'))).split('#ms=')[1] })
+    const otp = sentMail.at(-1)!.subject.match(/(\d{6})/)![1]
+    const bad = otp === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 4; i++) assert.equal((await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: bad })).status, 400)
+    assert.equal((await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: bad })).status, 401)
+    assert.equal((await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp })).status, 401)
+
+    ex = await request(app).post('/api/auth/microsoft/exchange').send({ code: (await msLogin(ident('teacher@ufe.edu.mn'))).split('#ms=')[1] })
+    const otp2 = sentMail.at(-1)!.subject.match(/(\d{6})/)![1]
+    await db.tx(ANONYMOUS, (q) => q.query(`update login_otps set created_at = now() - interval '11 minutes'`))
+    assert.equal((await request(app).post('/api/auth/microsoft/verify').send({ challenge: ex.body.challenge, code: otp2 })).status, 401)
+
+    const broken = createApp({ db, config, microsoft: fakeMs, mailer: { send: async () => { throw new Error('smtp down') } } })
+    const loc = await msLogin(ident('teacher@ufe.edu.mn'))
+    const r = await request(broken).post('/api/auth/microsoft/exchange').send({ code: loc.split('#ms=')[1] })
+    assert.equal(r.status, 502)
+    const left = await db.tx(ANONYMOUS, (q) => q.query(`select count(*)::int as n from login_otps where user_id = $1`, [ids.adv]))
+    assert.equal(left.rows[0].n, 0)
   })
 
   test('хугацаа дууссан код хүлээж авахгүй', async () => {

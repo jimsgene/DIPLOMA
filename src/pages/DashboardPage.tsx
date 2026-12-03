@@ -22,6 +22,12 @@ import type { Project, StaffAssignment, StudentAssignment } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatLongDate, formatScore } from '@/lib/utils'
 
+/** «Ганболд Дөлгөөн» → «Г.Дөлгөөн»; «Н.Саранчимэг» хэвээр */
+function shortName(full: string): string {
+  const parts = full.trim().split(/\s+/)
+  return parts.length > 1 ? `${parts[0][0]}.${parts.slice(1).join(' ')}` : full.trim()
+}
+
 function greeting() {
   const h = new Date().getHours()
   if (h < 11) return 'Өглөөний мэнд'
@@ -41,7 +47,7 @@ function Hero({ title, children, aside }: { title?: string; children?: React.Rea
             {meta?.year ? ` · ${cohortLabel(meta.year)}` : ''}
           </p>
           <h1 className="mt-2 text-[22px] leading-tight font-bold text-black sm:text-[26px]">
-            {greeting()}, <span className="text-brand-700">{profile.full_name.split(/[\s.]+/).filter(Boolean).slice(-1)[0]}</span>
+            {greeting()}, <span className="text-brand-700">{shortName(profile.full_name)}</span>
           </h1>
           {title && <p className="mt-1.5 text-sm font-semibold text-slate-500 sm:text-[15px]">{title}</p>}
           {children && <div className="mt-5">{children}</div>}
@@ -265,7 +271,7 @@ function ManagerDashboard() {
   const funnel = [
     { label: 'Бүртгүүлсэн', value: c.registrations, of: c.students, to: '/registrations', icon: FileSignature },
     { label: 'Сэдэв батлагдсан', value: c.projects_approved, of: c.students, to: '/projects', icon: CheckCircle2 },
-    { label: 'Илгээмж', value: c.submissions, to: '/assignments', icon: FileUp },
+    { label: 'Илгээсэн материал', value: c.submissions, to: '/assignments', icon: FileUp },
     { label: 'Илгээсэн үнэлгээ', value: c.evaluations, to: '/gradebook', icon: Sheet },
   ]
   const actions = [
@@ -284,8 +290,8 @@ function ManagerDashboard() {
             ['Батлагдсан', c.projects_approved],
           ].map(([l, v]) => (
             <div key={l} className="rounded-lg border border-line bg-white px-4 py-3">
-              <p className="text-2xl font-bold text-black tabular">{v}</p>
-              <p className="text-xs text-slate-500">{l}</p>
+              <p className="text-sm font-semibold text-heading">{l}</p>
+              <p className="mt-1 text-2xl font-bold text-black tabular">{v}</p>
             </div>
           ))}
         </div>
@@ -293,17 +299,17 @@ function ManagerDashboard() {
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {funnel.map((f) => (
           <Link key={f.label} to={f.to} className="group rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
               <span className="rounded-lg bg-brand-50 p-1.5 text-brand-600">
                 <f.icon className="size-4" />
               </span>
+              <p className="flex-1 text-sm font-semibold text-heading">{f.label}</p>
               <ArrowRight className="size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
             </div>
             <p className="mt-4 font-display text-[28px] leading-none font-semibold text-navy-900 tabular">
               {f.value}
               {f.of !== undefined && <span className="text-base text-slate-400">/{f.of}</span>}
             </p>
-            <p className="mt-2 text-[13px] text-slate-500">{f.label}</p>
             {f.of !== undefined && <ProgressBar value={f.value} max={f.of} className="mt-3" />}
           </Link>
         ))}

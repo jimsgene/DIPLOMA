@@ -1,8 +1,8 @@
 // Имэйлийн дараалал (email_outbox) — мэдэгдэл үүсэхэд дараалалд орж, энэ ажил тусад нь илгээнэ.
-// Илгээх арга: Microsoft Graph (СЭЗИС-ийн нэг шуудангийн хайрцгаас, Mail.Send) эсвэл хөгжүүлэлтэд консол.
+// Илгээх арга: холбосон Outlook хайрцаг (delegated), тэнхимийн хайрцаг (application Mail.Send) эсвэл хөгжүүлэлтэд консол.
 import type { Config } from '../config.ts'
 import type { Database } from '../db/index.ts'
-import { createGraphTokenProvider } from './m365.ts'
+import { createGraphTokenProvider, createOutlookTokenProvider } from './m365.ts'
 
 export interface Mailer {
   send(to: string, subject: string, html: string): Promise<void>
@@ -13,6 +13,27 @@ export function createMailer(config: Config): Mailer | null {
     return {
       async send(to, subject) {
         console.log(`[имэйл] ${to}: ${subject}`)
+      },
+    }
+  }
+  if (config.mail.provider === 'outlook') {
+    const token = createOutlookTokenProvider(config)
+    if (!token) {
+      console.warn('MAIL_PROVIDER=outlook боловч MS_CLIENT_ID/SECRET/TENANT_ID дутуу — имэйл илгээхгүй.')
+      return null
+    }
+    return {
+      async send(to, subject, html) {
+        const { token: bearer } = await token()
+        const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: [{ emailAddress: { address: to } }] },
+            saveToSentItems: false,
+          }),
+        })
+        if (!res.ok) throw new Error(`Graph sendMail ${res.status}: ${(await res.text()).slice(0, 300)}`)
       },
     }
   }
@@ -97,8 +118,7 @@ export async function processOutbox(db: Database, mailer: Mailer, appUrl: string
 }
 
 /** Минут тутам дарааллыг шалгана */
-export function scheduleOutbox(db: Database, config: Config) {
-  const mailer = createMailer(config)
+export function scheduleOutbox(db: Database, config: Config, mailer: Mailer | null = createMailer(config)) {
   if (!mailer) return null
   const tick = () => processOutbox(db, mailer, config.appUrl).catch((e) => console.error('Имэйл илгээхэд алдаа:', e))
   void tick()

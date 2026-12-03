@@ -2,7 +2,7 @@
 // Босго: «Дипломын төсөл бичиж, хамгаалах удирдамж» (МСМ, 2020) — 116 кредит, ҮГД ≥ 2.0, Нэгдсэн шалгалт ≥ 75.
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, CheckCircle2, GraduationCap, LogOut, Plus, Save, Trash2, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, GraduationCap, LogOut, Save, UserPlus, X } from 'lucide-react'
 import { useAuth, useProfile } from '@/auth/AuthProvider'
 import { useToast } from '@/components/toast'
 import {
@@ -550,94 +550,5 @@ function AssessmentDialog({ row, onClose }: { row: AssessmentRow | null; onClose
         </div>
       )}
     </Dialog>
-  )
-}
-
-// ------------------------------------------------------------------ тохиргоо: холбоос хичээлийн жагсаалт
-export function PrerequisiteCoursesCard() {
-  const toast = useToast()
-  const { data, loading, reload } = useAsync(() => api<{ courses: string[] }>('/self-assessments'), [])
-  const [list, setList] = useState<string[] | null>(null)
-  const [draft, setDraft] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  if (loading && !data) return null
-  if (!data) return null
-  const courses = list ?? data.courses
-
-  function add() {
-    const v = draft.trim()
-    if (v.length < 2) return
-    if (courses.some((c) => c.toLowerCase() === v.toLowerCase())) {
-      setErr('Энэ хичээл жагсаалтад байна.')
-      return
-    }
-    setErr(null)
-    setList([...courses, v])
-    setDraft('')
-  }
-
-  async function save() {
-    setSaving(true)
-    try {
-      await api('/self-assessment/courses', { method: 'PUT', body: { courses } })
-      toast.success('Холбоос хичээлийн жагсаалт хадгалагдлаа.')
-      setList(null)
-      await reload()
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Card className="mb-6">
-      <CardHeader
-        title="Холбоос хичээлүүд"
-        actions={
-          <Button onClick={() => void save()} loading={saving} disabled={list === null} icon={<Save className="size-4" />}>
-            Хадгалах
-          </Button>
-        }
-      />
-      <div className="px-5 pb-5">
-        <ul className="divide-y divide-line rounded-xl border border-line">
-          {courses.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">Жагсаалт хоосон байна.</li>}
-          {courses.map((c, i) => (
-            <li key={c} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="w-5 text-xs text-slate-400 tabular">{i + 1}</span>
-              <span className="flex-1 text-sm text-navy-900">{c}</span>
-              <button
-                type="button"
-                onClick={() => setList(courses.filter((x) => x !== c))}
-                className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
-                aria-label={`«${c}» хичээлийг хасах`}
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex gap-2">
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                add()
-              }
-            }}
-            placeholder="Хичээлийн нэр"
-            aria-label="Шинэ холбоос хичээл"
-          />
-          <Button variant="secondary" icon={<Plus className="size-4" />} onClick={add} disabled={draft.trim().length < 2}>
-            Нэмэх
-          </Button>
-        </div>
-        {err && <p className="mt-1.5 text-xs text-red-700">{err}</p>}
-      </div>
-    </Card>
   )
 }

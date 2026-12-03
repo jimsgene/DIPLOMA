@@ -154,6 +154,21 @@ export function CalendarPage() {
 
   const { data, error, loading, reload } = useAsync(() => api<CalendarData>(`/calendar?from=${from}&to=${to}`), [from, to])
 
+  // Өнөөдрөөс хойш 60 хоногийн үйл явдал (харж буй сараас үл хамааран)
+  const upcomingTo = ymd(addDays(parseYmd(today), UPCOMING_DAYS))
+  const upcoming = useAsync(() => api<CalendarData>(`/calendar?from=${today}&to=${upcomingTo}`), [today, upcomingTo])
+  const upcomingList = useMemo(
+    () =>
+      (upcoming.data?.events ?? [])
+        .filter((e) => !hidden.includes(e.category) && !e.done && endKey(e) >= today)
+        .sort((a, b) => startKey(a).localeCompare(startKey(b)) || sortEvents(a, b))
+        .slice(0, UPCOMING_MAX),
+    [upcoming.data, hidden, today],
+  )
+  const reloadAll = async () => {
+    await Promise.all([reload(), upcoming.reload()])
+  }
+
   const visible = useMemo(() => (data?.events ?? []).filter((e) => !hidden.includes(e.category)), [data, hidden])
   const byDay = useMemo(() => {
     const map = new Map<string, CalEvent[]>()
@@ -195,49 +210,52 @@ export function CalendarPage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <Card className="min-w-0 overflow-hidden">
-          {/* Хэрэгслийн мөр */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label="Өмнөх сар" icon={<ChevronLeft className="size-4" />} />
-              <Button variant="secondary" size="sm" onClick={goToday}>
-                Өнөөдөр
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label="Дараах сар" icon={<ChevronRight className="size-4" />} />
+        <div className="min-w-0 space-y-5">
+          <Card className="min-w-0 overflow-hidden">
+            {/* Хэрэгслийн мөр */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+              <div className="flex items-center gap-1">
+                <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label="Өмнөх сар" icon={<ChevronLeft className="size-4" />} />
+                <Button variant="secondary" size="sm" onClick={goToday}>
+                  Өнөөдөр
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label="Дараах сар" icon={<ChevronRight className="size-4" />} />
+              </div>
+              <h2 className="order-first w-full text-center text-base font-bold text-heading sm:order-none sm:w-auto" aria-live="polite">
+                {monthTitle(month)}
+              </h2>
+              <Tabs
+                value={view}
+                onChange={setView}
+                items={[
+                  { value: 'month', label: 'Сар' },
+                  { value: 'list', label: 'Жагсаалт' },
+                ]}
+              />
             </div>
-            <h2 className="order-first w-full text-center text-lg font-bold text-navy-900 sm:order-none sm:w-auto" aria-live="polite">
-              {monthTitle(month)}
-            </h2>
-            <Tabs
-              value={view}
-              onChange={setView}
-              items={[
-                { value: 'month', label: 'Сар' },
-                { value: 'list', label: 'Жагсаалт' },
-              ]}
-            />
-          </div>
-
-          {error ? (
-            <div className="p-5">
-              <ErrorState error={error} onRetry={() => void reload()} />
-            </div>
-          ) : view === 'month' ? (
-            <MonthGrid
-              days={days}
-              month={month}
-              today={today}
-              selected={selected}
-              byDay={byDay}
-              loading={loading && !data}
-              onSelect={setSelected}
-              onOpen={setOpenEvent}
-              onAdd={(date) => setForm({ date })}
-            />
-          ) : (
-            <AgendaList keys={monthDays} byDay={byDay} today={today} onOpen={setOpenEvent} loading={loading && !data} />
-          )}
-        </Card>
+  
+            {error ? (
+              <div className="p-5">
+                <ErrorState error={error} onRetry={() => void reload()} />
+              </div>
+            ) : view === 'month' ? (
+              <MonthGrid
+                days={days}
+                month={month}
+                today={today}
+                selected={selected}
+                byDay={byDay}
+                loading={loading && !data}
+                onSelect={setSelected}
+                onOpen={setOpenEvent}
+                onAdd={(date) => setForm({ date })}
+              />
+            ) : (
+              <AgendaList keys={monthDays} byDay={byDay} today={today} onOpen={setOpenEvent} loading={loading && !data} />
+            )}
+          </Card>
+          <UpcomingCard events={upcomingList} today={today} loading={upcoming.loading && !upcoming.data} onOpen={setOpenEvent} />
+        </div>
 
         <aside className="space-y-5">
           <DayPanel dateKey={selected} today={today} events={byDay.get(selected) ?? []} onOpen={setOpenEvent} onAdd={() => setForm({ date: selected })} />
@@ -275,7 +293,7 @@ export function CalendarPage() {
         </aside>
       </div>
 
-      <EventDialog event={openEvent} onClose={() => setOpenEvent(null)} onEdit={(e) => { setOpenEvent(null); setForm({ event: e, date: startKey(e) }) }} onChanged={reload} />
+      <EventDialog event={openEvent} onClose={() => setOpenEvent(null)} onEdit={(e) => { setOpenEvent(null); setForm({ event: e, date: startKey(e) }) }} onChanged={reloadAll} />
       {form && (
         <EventForm
           initial={form}
@@ -288,7 +306,7 @@ export function CalendarPage() {
             setSelected(date)
             const d = parseYmd(date)
             setMonth(new Date(d.getFullYear(), d.getMonth(), 1))
-            void reload()
+            void reloadAll()
           }}
         />
       )}
@@ -296,8 +314,56 @@ export function CalendarPage() {
   )
 }
 
+// ------------------------------------------------------------------ удахгүй болох
+const UPCOMING_DAYS = 60
+const UPCOMING_MAX = 8
+
+/** «2 хоногийн дараа» гэх мэт */
+function inDays(key: string, today: string): string {
+  const n = Math.round((parseYmd(key).getTime() - parseYmd(today).getTime()) / 86_400_000)
+  if (n <= 0) return 'Өнөөдөр'
+  if (n === 1) return 'Маргааш'
+  return `${n} хоногийн дараа`
+}
+
+function UpcomingCard({ events, today, loading, onOpen }: { events: CalEvent[]; today: string; loading: boolean; onOpen: (e: CalEvent) => void }) {
+  return (
+    <Card>
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
+        <h2 className="text-base font-bold text-heading">Удахгүй болох</h2>
+      </div>
+      {loading ? (
+        <p className="px-5 py-4 text-sm text-slate-500">Ачаалж байна…</p>
+      ) : events.length === 0 ? (
+        <p className="px-5 py-4 text-sm text-slate-500">Ойрын {UPCOMING_DAYS} хоногт үйл явдал алга.</p>
+      ) : (
+        <ol className="divide-y divide-line">
+          {events.map((e) => {
+            const k = startKey(e) < today ? today : startKey(e)
+            const d = parseYmd(k)
+            return (
+              <li key={e.id} className="flex items-center gap-4 px-5 py-2">
+                <div className="w-12 shrink-0 text-center">
+                  <p className={cn('text-[11px] font-semibold', k === today ? 'text-brand-600' : 'text-slate-500')}>{d.getMonth() + 1}-р сар</p>
+                  <p className={cn('mx-auto flex size-8 items-center justify-center rounded-md text-base font-bold tabular', k === today ? 'bg-brand-600 text-white' : 'text-navy-900')}>
+                    {d.getDate()}
+                  </p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <EventRow event={e} onOpen={onOpen} />
+                </div>
+                <span className={cn('hidden shrink-0 text-xs font-medium sm:block', k === today ? 'text-brand-600' : 'text-slate-500')}>{inDays(k, today)}</span>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </Card>
+  )
+}
+
 // ------------------------------------------------------------------ сарын тор
-const MAX_CHIPS = 3
+const MAX_CHIPS = 2
 
 function MonthGrid({
   days,
@@ -324,7 +390,7 @@ function MonthGrid({
     <div className={cn('transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
       <div className="grid grid-cols-7 border-b border-line bg-paper">
         {WEEKDAYS.map((w, i) => (
-          <div key={w} className={cn('px-2 py-2 text-center text-xs font-semibold text-slate-500', i >= 5 && 'text-slate-400')}>
+          <div key={w} className={cn('px-2 py-1.5 text-center text-xs font-semibold text-slate-500', i >= 5 && 'text-slate-400')}>
             <span className="hidden md:inline">{w}</span>
             <span className="md:hidden">{WEEKDAYS_SHORT[i]}</span>
           </div>
@@ -344,7 +410,7 @@ function MonthGrid({
               aria-selected={isSel}
               onClick={() => onSelect(k)}
               className={cn(
-                'group relative min-h-[76px] cursor-pointer border-line p-1 transition-colors sm:min-h-[118px] sm:p-1.5',
+                'group relative min-h-[56px] cursor-pointer border-line p-1 transition-colors sm:min-h-[84px]',
                 i % 7 !== 6 && 'border-r',
                 i < 35 && 'border-b',
                 inMonth ? 'bg-white hover:bg-paper' : 'bg-paper/70 hover:bg-muted',
@@ -366,7 +432,7 @@ function MonthGrid({
                 </button>
                 <span
                   className={cn(
-                    'ml-auto inline-flex size-7 items-center justify-center rounded-md text-[13px] tabular',
+                    'ml-auto inline-flex size-6 items-center justify-center rounded-md text-xs tabular',
                     isToday ? 'bg-brand-600 font-bold text-white' : inMonth ? 'font-medium text-navy-900' : 'text-slate-400',
                   )}
                   aria-label={isToday ? `${d.getDate()}, өнөөдөр` : undefined}

@@ -52,7 +52,7 @@ const decisionSchema = z
 
 const TOPIC_SELECT = `
   select t.id, t.academic_year_id, t.thesis_type, tt.name as thesis_type_name, t.title, t.title_en, t.problem, t.objective,
-         t.expected_result, t.direction, t.organization, t.status, t.staff_only, t.selected_students, t.note,
+         t.expected_result, t.direction, t.organization, t.status, t.staff_only, t.selected_students, t.note, t.org_contact,
          t.proposed_by, u.full_name as proposed_by_name,
          u.role as proposed_by_role, t.published_at, t.created_at, t.updated_at,
          (select count(*)::int from topic_comments c where c.topic_id = t.id) as comment_count,
@@ -102,7 +102,7 @@ export function topicsRouter(db: Database, config: Config): Router {
   const auth = requireAuth(db, config.jwtSecret)
 
   // Оюутанд бусад оюутны нэр, код, хүсэлтийн төлөвийг харуулахгүй; зөвхөн «миний» эсэх, «сонгогдсон» эсэхийг илгээнэ
-  type TopicRow = { members: { id: number }[]; project_id: number | null; project_status: string | null; selected_students?: string; note?: string }
+  type TopicRow = { status: string; proposed_by: number; members: { id: number }[]; project_id: number | null; project_status: string | null; selected_students?: string; note?: string }
   const forStudent = (t: TopicRow, userId: number) => {
     const mine = t.members.some((m) => m.id === userId)
     return {
@@ -114,6 +114,7 @@ export function topicsRouter(db: Database, config: Config): Router {
       is_taken: Boolean(t.project_id) || Boolean(t.selected_students),
       selected_students: '',
       note: '',
+      org_contact: '',
     }
   }
 
@@ -131,7 +132,13 @@ export function topicsRouter(db: Database, config: Config): Router {
       const params = isStaff(u.role) ? [year.id] : [year.id, u.id]
       return (await q.query<TopicRow & { id: number; title: string }>(`${TOPIC_SELECT} where ${where} order by t.status, t.created_at desc`, params)).rows
     })
-    if (u.role === 'student') return void res.json({ topics: rows.map((t) => forStudent(t, u.id)) })
+    // Оюутанд зөвхөн хэн ч сонгоогүй нээлттэй сэдэв, мөн өөрийн санал болгосон/сонгосон сэдэв очно
+    if (u.role === 'student')
+      return void res.json({
+        topics: rows
+          .map((t) => forStudent(t, u.id))
+          .filter((t) => t.is_mine || t.proposed_by === u.id || (t.status === 'open' && !t.is_taken)),
+      })
     // Багш нарт давхцаж магадгүй сэдвийг заана
     res.json({ topics: rows.map((t) => ({ ...t, similar: findSimilar(t.title, rows, t.id) })) })
   })

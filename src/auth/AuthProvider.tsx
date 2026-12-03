@@ -7,13 +7,20 @@ function withActingRole(u: User): User {
   return u.acting_role ? { ...u, base_role: u.role, role: u.acting_role } : { ...u, base_role: u.role }
 }
 
+/** Microsoft-оор нэвтэрсний дараах OTP алхам: challenge ба кодыг илгээсэн (нуусан) имэйл */
+export interface MicrosoftOtp {
+  challenge: string
+  email: string
+}
+
 interface AuthContextValue {
   profile: User | null
   loading: boolean
   /** /me ачаалахад гарсан алдаа (сервер ажиллахгүй гэх мэт) */
   loadError: string | null
   signIn: (email: string, password: string) => Promise<void>
-  signInWithMicrosoft: (code: string) => Promise<void>
+  signInWithMicrosoft: (code: string) => Promise<MicrosoftOtp>
+  verifyMicrosoftOtp: (challenge: string, code: string) => Promise<void>
   signUp: (v: { full_name: string; email: string; password: string }) => Promise<void>
   signOut: () => void
   refreshProfile: () => Promise<void>
@@ -61,9 +68,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(withActingRole(user))
   }, [])
 
-  // Microsoft 365-аар нэвтэрсний дараа сервер өгсөн нэг удаагийн кодыг токеноор солино
-  const signInWithMicrosoft = useCallback(async (code: string) => {
-    const { token, user } = await api<{ token: string; user: User }>('/auth/microsoft/exchange', { method: 'POST', body: { code } })
+  // Microsoft 365-аар нэвтэрсний дараа сервер өгсөн нэг удаагийн кодыг солиход Outlook руу OTP илгээгдэнэ
+  const signInWithMicrosoft = useCallback(
+    (code: string) => api<MicrosoftOtp>('/auth/microsoft/exchange', { method: 'POST', body: { code } }),
+    [],
+  )
+
+  // Outlook руу очсон 6 оронтой кодоор нэвтрэлтийг дуусгана
+  const verifyMicrosoftOtp = useCallback(async (challenge: string, code: string) => {
+    const { token, user } = await api<{ token: string; user: User }>('/auth/microsoft/verify', { method: 'POST', body: { challenge, code } })
     tokenStore.set(token)
     setLoadError(null)
     setProfile(withActingRole(user))
@@ -83,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signInWithMicrosoft, signUp, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signInWithMicrosoft, verifyMicrosoftOtp, signUp, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
   )
 }
 

@@ -436,13 +436,11 @@ describe('Зөвхөн багш нарт харагдах сэдэв (Excel-ээ
 })
 
 describe('Оюутанд бусдын сонголт нууцлагдана', () => {
-  test('өөр оюутны сонгосон сэдвийг «сонгогдсон» гэж харах ч нэр, кодыг нь харахгүй', async () => {
+  test('өөр оюутны сонгосон сэдэв жагсаалтад огт харагдахгүй; зөвхөн сонгох боломжтой сэдэв очно', async () => {
     const other = await request(app).get('/api/topics').set(as('stu2'))
-    const t = other.body.topics.find((x: { id: number }) => x.id === topicId)
-    assert.equal(t.is_taken, true)
-    assert.equal(t.is_mine, false)
-    assert.deepEqual(t.members, [])
-    assert.equal(t.project_id, null)
+    assert.equal(other.body.topics.find((x: { id: number }) => x.id === topicId), undefined)
+    // Өөрийнхөөс бусад бүх сэдэв сонгогдоогүй байна
+    for (const x of other.body.topics as { is_mine: boolean; is_taken: boolean }[]) if (!x.is_mine) assert.equal(x.is_taken, false)
     const mine = await request(app).get('/api/topics').set(as('stu'))
     const m = mine.body.topics.find((x: { id: number }) => x.id === topicId)
     assert.equal(m.is_mine, true)

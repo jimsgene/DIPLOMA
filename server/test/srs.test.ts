@@ -190,14 +190,14 @@ describe('A-1: үе шатны оноо, квор', () => {
     })
     assert.equal(Number((await points('p1', 'insp2')).points), 6.58)
   })
-  test('RT-04: 1 үнэлгээ, q=2 → «Дутуу», нийт дүнд орохгүй', async () => {
+  test('1 үнэлгээ, q=2 → үнэлсэн багшийн дундаж шууд нийт дүнд орно (квор хүлээхгүй)', async () => {
     await db.tx(sys, (q) => evaluate(q, 'p1', 'insp3', 't1', 50))
     const r = await points('p1', 'insp3')
-    assert.equal(r.status, 'partial')
+    assert.equal(r.status, 'ok')
     assert.equal(r.quorum, 2)
-    const t = await db.tx(sys, (q) => q.query<{ total_points: string; missing_count: number }>(`select total_points, missing_count from v_project_totals where project_id = $1`, [P.p1]))
-    assert.equal(Number(t.rows[0].total_points), 12.75, 'зөвхөн I, II үзлэг (6.17 + 6.58)')
-    assert.ok(t.rows[0].missing_count >= 1)
+    assert.equal(r.evaluator_count, 1)
+    const t = await db.tx(sys, (q) => q.query<{ total_points: string }>(`select total_points from v_project_totals where project_id = $1`, [P.p1]))
+    assert.equal(Number(t.rows[0].total_points), Number((12.75 + Number(r.points)).toFixed(2)), 'I, II (6.17 + 6.58) + III үзлэгийн дундаж')
   })
   test('квор тохируулбал (q=1) тэр үе шат нийт дүнд орно', async () => {
     await db.tx(sys, (q) => q.query(`update milestones set quorum = 1 where id = $1`, [ms.insp3]))

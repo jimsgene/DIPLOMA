@@ -11,7 +11,7 @@ import { timeAgo } from '@/lib/meta'
 import type { MilestoneCode } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, downloadCsv, errorMessage, formatDateTime, formatScore } from '@/lib/utils'
-import { CriteriaSheetView, GradeApproval, StatsDashboard, WorkloadView } from './GradebookExtras'
+import { GradeApproval, StatsDashboard } from './GradebookExtras'
 
 interface Member {
   id: number
@@ -104,7 +104,7 @@ function describe(h: HistoryRow): string {
 export function GradebookPage() {
   const me = useProfile()
   const manager = MANAGER_ROLES.includes(me.role)
-  const [tab, setTab] = useState<'summary' | 'criteria' | 'stats' | 'detail' | 'workload' | 'history'>('summary')
+  const [tab, setTab] = useState<'summary' | 'stats' | 'detail' | 'history'>('summary')
   const toast = useToast()
   const [exporting, setExporting] = useState(false)
   const [q, setQ] = useState('')
@@ -195,10 +195,9 @@ export function GradebookPage() {
           onChange={setTab}
           items={[
             { value: 'summary', label: 'Нэгтгэл', count: data.projects.length },
-            { value: 'criteria', label: 'Шалгуураар' },
             { value: 'stats', label: 'Статистик' },
             { value: 'detail', label: 'Үнэлэгч тус бүр' },
-            ...(manager ? [{ value: 'workload' as const, label: 'Багш нарын ачаалал' }, { value: 'history' as const, label: 'Өөрчлөлтийн түүх' }] : []),
+            ...(manager ? [{ value: 'history' as const, label: 'Өөрчлөлтийн түүх' }] : []),
           ]}
         />
         {tab === 'summary' && (
@@ -290,8 +289,6 @@ export function GradebookPage() {
         </Card>
       )}
 
-      {tab === 'criteria' && <CriteriaSheetView />}
-      {tab === 'workload' && <WorkloadView />}
       {tab === 'stats' && <StatsDashboard />}
 
       {tab === 'detail' && (

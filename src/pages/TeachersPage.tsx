@@ -6,6 +6,7 @@ import { Badge, Card, Dialog, EmptyState, ErrorState, Input, LoadingState, PageH
 import { api } from '@/lib/http'
 import type { AppRole } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
+import { cn } from '@/lib/utils'
 
 interface Teacher {
   id: number
@@ -23,8 +24,24 @@ interface Teacher {
   open_topic_count: number
 }
 
+/** Шошгыг нэг хэв маягт: эхний үсэг том, давхардлыг (том жижиг үсэг үл хамааран) хасна */
+function normalizeTags(list: string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of list) {
+    const t = raw.trim().replace(/\s+/g, ' ')
+    if (!t || seen.has(t.toLowerCase())) continue
+    seen.add(t.toLowerCase())
+    out.push(t[0].toLocaleUpperCase('mn') + t.slice(1))
+  }
+  return out
+}
+
 export function TeachersPage() {
-  const { data, loading, error, reload } = useAsync(() => api<{ teachers: Teacher[] }>('/teachers').then((r) => r.teachers), [])
+  const { data, loading, error, reload } = useAsync(
+    () => api<{ teachers: Teacher[] }>('/teachers').then((r) => r.teachers.map((t) => ({ ...t, research: normalizeTags(t.research), courses: normalizeTags(t.courses) }))),
+    [],
+  )
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Teacher | null>(null)
   const list = useMemo(() => {
@@ -58,37 +75,41 @@ export function TeachersPage() {
               key={t.id}
               type="button"
               onClick={() => setOpen(t)}
-              className="group flex animate-rise flex-col rounded-2xl border border-line bg-white p-5 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
+              className="group flex animate-rise flex-col rounded-b-[5px] border-t-[5px] border-t-brand-600 bg-white text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
               style={{ animationDelay: `${i * 40}ms` }}
             >
-              <div className="flex items-center gap-4">
-                <PersonAvatar id={t.id} name={t.full_name} hasPhoto={t.has_photo} size="xl" className="ring-4 ring-paper" />
+              <div className="flex items-center gap-4 px-5 pt-5">
+                <PersonAvatar id={t.id} name={t.full_name} hasPhoto={t.has_photo} size="xl" className="ring-4 ring-brand-50" />
                 <div className="min-w-0">
-                  <p className="font-display text-[16px] font-semibold text-navy-900 group-hover:text-brand-700">{t.full_name}</p>
-                  <p className="text-[13px] text-slate-600">{t.position}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {t.degree && <Badge tone="navy">{t.degree}</Badge>}
+                  <p className="truncate text-base font-bold text-heading group-hover:text-brand-600">{t.full_name}</p>
+                  <p className="mt-0.5 text-[13px] text-slate-600">{t.position}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {t.degree && <span className="rounded border border-brand-200 px-1.5 py-px text-[11px] font-semibold text-brand-600">{t.degree}</span>}
                     {t.role === 'head' && t.position !== 'Тэнхимийн эрхлэгч' && <Badge tone="amber">Тэнхимийн эрхлэгч</Badge>}
                   </div>
                 </div>
               </div>
-              {t.research.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {t.research.slice(0, 4).map((r) => (
-                    <span key={r} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11.5px] text-brand-700">
-                      {r}
-                    </span>
-                  ))}
-                  {t.research.length > 4 && <span className="text-[11.5px] text-slate-400">+{t.research.length - 4}</span>}
-                </div>
-              )}
-              <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <Users className="size-3.5" /> {t.advisee_count} оюутан удирдаж буй
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <FlaskConical className="size-3.5" /> {t.open_topic_count} нээлттэй сэдэв
-                </span>
+              <div className="flex min-h-[84px] flex-wrap content-start gap-1.5 px-5 pt-4 pb-4">
+                {t.research.slice(0, 4).map((r) => (
+                  <span key={r} className="rounded bg-brand-50 px-2 py-1 text-xs text-brand-700">
+                    {r}
+                  </span>
+                ))}
+                {t.research.length > 4 && <span className="self-center text-xs text-slate-400">+{t.research.length - 4}</span>}
+              </div>
+              <div className="mt-auto grid grid-cols-2 divide-x divide-line border-t border-line">
+                {(
+                  [
+                    [t.advisee_count, 'Оюутан удирдаж буй', Users],
+                    [t.open_topic_count, 'Нээлттэй сэдэв', FlaskConical],
+                  ] as const
+                ).map(([n, label, Icon]) => (
+                  <div key={label} className="flex items-center gap-2 px-5 py-3 whitespace-nowrap">
+                    <Icon className={cn('size-4', n > 0 ? 'text-brand-600' : 'text-slate-400')} aria-hidden />
+                    <span className={cn('text-base font-bold tabular', n > 0 ? 'text-brand-600' : 'text-slate-400')}>{n}</span>
+                    <span className="text-xs text-slate-500">{label}</span>
+                  </div>
+                ))}
               </div>
             </button>
           ))}

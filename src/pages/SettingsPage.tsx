@@ -10,7 +10,6 @@ import { cohortLabel, useMeta } from '@/lib/meta'
 import type { Criterion, LetterStep, Milestone } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, errorMessage, formatScore } from '@/lib/utils'
-import { PrerequisiteCoursesCard } from '@/pages/SelfAssessmentPage'
 
 interface SettingsMilestone extends Milestone {
   room: string | null
@@ -519,7 +518,6 @@ export function SettingsPage() {
       />
       {!readOnly && <CohortCard />}
       {!readOnly && <GradingCard />}
-      {!readOnly && <PrerequisiteCoursesCard />}
       {Math.abs(Number(data.total_max) - 100) > 0.001 && (
         <div className="mb-5">
           <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(data.total_max)} байна (100 байх ёстой).</Notice>

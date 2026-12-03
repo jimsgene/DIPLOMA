@@ -5,7 +5,7 @@
 | Боломж | Хэн хийх | `.env` |
 |---|---|---|
 | Microsoft 365-аар нэвтрэх | СЭЗИС-ийн IT (Entra ID админ) | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `APP_URL` |
-| Имэйлээр сануулга | IT (Exchange админ) | `MAIL_PROVIDER=graph`, `MAIL_FROM` |
+| Имэйлээр сануулга, нэвтрэх OTP | Өөрөө (1а) эсвэл IT (2) | `MAIL_PROVIDER=outlook` эсвэл `graph`, `MAIL_FROM` |
 | Cloud өгөгдлийн сан | Баг (Azure for Students) | `DATABASE_URL=...?sslmode=require` |
 | Cloud файлын сан | Баг | `STORAGE_PROVIDER=azure`, `AZURE_STORAGE_CONNECTION_STRING` |
 
@@ -40,6 +40,34 @@ MS_ALLOWED_DOMAINS=ufe.edu.mn
 5. Нууц үгээр нэвтрэх хэвээр үлдэнэ (гадны комиссын гишүүн, IT тохируулахаас өмнө).
 
 Алдааны үед нэвтрэх хуудас Монгол тайлбар харуулна (бүртгэлгүй, өөр домэйн, идэвхгүй гэх мэт).
+
+### 1а. IT-гүйгээр өөрөө тохируулах: Microsoft нэвтрэлт + Outlook OTP + мэдэгдэл
+
+Microsoft-оор нэвтэрсний дараа систем тухайн хүний Outlook руу **6 оронтой нэг удаагийн код (OTP)** илгээнэ (10 минут, 5 оролдлого). Кодыг оруулсны дараа л нэвтэрнэ. Мэдэгдлүүд мөн тэр Outlook руу очно. Имэйл илгээгч тохируулаагүй бол Microsoft товч идэвхжихгүй.
+
+> Exchange Online нууц үгээр SMTP нэвтрэлтийг (Basic auth) хаасан тул SMTP биш, Microsoft Graph-ийн **delegated** `Mail.Send` ашиглана. Хэрэглэгч өөрөө зөвшөөрдөг эрх тул ихэнхдээ админ хэрэггүй.
+
+1. https://entra.microsoft.com → сургуулийн бүртгэлээр нэвтэрнэ → **App registrations → New registration**
+   - Name: `ДТЯУС`
+   - Supported account types: **Accounts in this organizational directory only**
+   - Redirect URI: **Web** → `http://localhost:5173/api/auth/microsoft/callback`
+2. **Overview** хуудаснаас *Application (client) ID* ба *Directory (tenant) ID*-г хуулна.
+3. **Certificates & secrets → New client secret** → *Value*-г хуулна (дахин харагдахгүй).
+4. **API permissions → Add → Microsoft Graph → Delegated** → `Mail.Send`, `offline_access` нэмнэ (`openid`, `profile`, `email` анхнаасаа бий; `User.Read` байж болно).
+5. **Authentication → Advanced settings → Allow public client flows → Yes** (Outlook-оо холбох device code нэвтрэлтэд) → Save.
+6. `.env` (өөрөө бөглөнө, git-д орохгүй):
+   ```
+   MS_TENANT_ID=<tenant id>
+   MS_CLIENT_ID=<client id>
+   MS_CLIENT_SECRET=<secret value>
+   MS_ALLOWED_DOMAINS=ufe.edu.mn,ufenu.edu.mn
+   MAIL_PROVIDER=outlook
+   MAIL_FROM=<таны Outlook хаяг>
+   ```
+7. Илгээгч Outlook-оо холбоно (нэг удаа): `npm run mail:connect` → гарч ирсэн кодыг https://microsoft.com/devicelogin дээр оруулж нэвтэрнэ. Токен `server/.data/mail-token.json`-д хадгалагдана (нууц үг хадгалагдахгүй).
+8. API-г дахин асаана (`npm run api:dev`). Консолд `имэйл: outlook` гэж гарна.
+
+Хэрэв нэвтрэхэд «Need admin approval» гарвал сургуулийн tenant хэрэглэгчийн зөвшөөрлийг хаасан байна. Тэр үед IT-ээс энэ аппад admin consent өгөхийг хүснэ.
 
 ## 2. Имэйлээр сануулга (IT-ээс хүсэх)
 

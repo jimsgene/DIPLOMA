@@ -1,5 +1,5 @@
 // Нэг төслийн нэг үзлэг: оюутан материал илгээнэ, AI нийцлийг шалгана, багш feedback ба рубрикийн оноо өгнө.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, Download, Eye, History, Lock, Send, Sparkles, Users2 } from 'lucide-react'
 import { useProfile } from '@/auth/AuthProvider'
@@ -23,7 +23,7 @@ import { api, fetchFileUrl } from '@/lib/http'
 import { dueLabel, daysUntil, fileSize, timeAgo, useMeta } from '@/lib/meta'
 import type { AiCheck, Submission, WorkPageData } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
-import { cn, errorMessage, formatDateTime, formatScore, genitive } from '@/lib/utils'
+import { cn, errorMessage, formatDateTime, formatScore } from '@/lib/utils'
 
 function FilePreview({ submission, onClose }: { submission: Submission | null; onClose: () => void }) {
   const [state, setState] = useState<{ url?: string; error?: string }>({})
@@ -233,13 +233,22 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
 
 export function WorkPage() {
   const { projectId, milestoneId } = useParams()
+  return <WorkView projectId={projectId!} milestoneId={milestoneId!} />
+}
+
+/**
+ * Нэг төслийн нэг үзлэгийн ажил: материал илгээх, AI шалгалт, үнэлгээ.
+ * embedded — үзлэгийн timeline эсвэл цонх дотор (буцах холбоосгүй); onChanged — илгээх, үнэлэхэд эцэг хэсгийг шинэчилнэ.
+ */
+export function WorkView({ projectId, milestoneId, embedded = false, onChanged }: { projectId: string | number; milestoneId: string | number; embedded?: boolean; onChanged?: () => void }) {
   const me = useProfile()
   const toast = useToast()
   const { meta } = useMeta()
-  const { data, loading, error, reload } = useAsync(
-    () => api<WorkPageData>(`/projects/${projectId}/milestones/${milestoneId}`),
-    [projectId, milestoneId],
-  )
+  const { data, loading, error, reload: refetch } = useAsync(() => api<WorkPageData>(`/projects/${projectId}/milestones/${milestoneId}`), [projectId, milestoneId])
+  const reload = useCallback(async () => {
+    await refetch()
+    onChanged?.()
+  }, [refetch, onChanged])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [note, setNote] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -252,9 +261,9 @@ export function WorkPage() {
   // AI шалгалт дуустал 3 секунд тутам шинэчилнэ
   useEffect(() => {
     if (!aiBusy) return
-    const t = setInterval(() => void reload(), 3000)
+    const t = setInterval(() => void refetch(), 3000)
     return () => clearInterval(t)
-  }, [aiBusy, reload])
+  }, [aiBusy, refetch])
 
   if (loading && !data) return <LoadingState />
   if (error || !data) return <ErrorState error={error} onRetry={reload} />
@@ -303,12 +312,14 @@ export function WorkPage() {
 
   return (
     <>
-      <Link
-        to={isStudent ? '/assignments' : `/board/${milestone.id}`}
-        className="mb-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-navy-900"
-      >
-        <ArrowLeft className="size-4" /> {isStudent ? 'Бүх даалгавар' : `${genitive(milestone.name)} самбар`}
-      </Link>
+      {!embedded && (
+        <Link
+          to="/assignments"
+          className="mb-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-navy-900"
+        >
+          <ArrowLeft className="size-4" /> {isStudent ? 'Бүх даалгавар' : 'Үзлэгүүд'}
+        </Link>
+      )}
 
       <div className="mb-8 flex flex-wrap items-start justify-between gap-6 animate-rise">
         <div className="min-w-0 max-w-3xl">

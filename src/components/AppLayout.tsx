@@ -63,7 +63,7 @@ const I = {
 } satisfies Record<string, NavItem>
 
 const NAV: Record<AppRole, NavGroup[]> = {
-  student: [{ items: [I.dashboard, I.calendar, I.channel, I.registration, I.topics, I.teachers, I.myThesis, I.assignments] }],
+  student: [{ items: [I.dashboard, I.calendar, I.channel, I.topics, I.teachers, I.myThesis, I.assignments] }],
   advisor: [
     { items: [I.dashboard, I.calendar, I.channel] },
     { title: 'Ажил', items: [I.assignments, I.projects, I.topics, I.schedule, I.gradebook] },
@@ -84,7 +84,7 @@ const NAV: Record<AppRole, NavGroup[]> = {
 
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white', className)} aria-hidden>
+    <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white', className)} aria-hidden>
       <GraduationCap className="size-5" />
     </span>
   )
@@ -97,16 +97,16 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       {meta?.year && (
-        <div className="mx-3 mt-4 mb-1 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-[13px] font-medium text-brand-700">
+        <div className="mx-3 mt-3 mb-1 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-xs font-semibold whitespace-nowrap text-brand-600">
           <CalendarRange className="size-4" aria-hidden />
           {cohortLabel(meta.year)}
         </div>
       )}
-      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Үндсэн цэс">
+      <nav className="flex-1 overflow-y-auto py-2" aria-label="Үндсэн цэс">
         {NAV[profile.role].map((g, gi) => (
-          <div key={gi} className={cn(gi > 0 && 'mt-4 border-t border-line pt-4')}>
-            {g.title && <p className="mb-1 px-3 text-xs font-semibold text-slate-500">{g.title}</p>}
-            <div className="space-y-0.5">
+          <div key={gi} className={cn(gi > 0 && 'mt-2 border-t border-line pt-2')}>
+            {g.title && <p className="mt-1 mb-1 px-5 text-xs font-semibold text-slate-500">{g.title}</p>}
+            <div>
               {g.items.map((item) => (
                 <NavLink
                   key={item.to}
@@ -115,14 +115,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
-                      isActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-navy-800 hover:bg-paper',
+                      'flex h-9 items-center gap-3 border-r-[3px] px-5 text-sm transition-colors',
+                      isActive ? 'border-brand-600 bg-brand-100 text-brand-600' : 'border-transparent text-navy-950 hover:bg-paper hover:text-brand-600',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <item.icon className={cn('size-[18px]', isActive ? 'text-brand-600' : 'text-slate-500')} />
+                      <item.icon className={cn('size-4', isActive ? 'text-brand-600' : 'text-navy-950')} />
                       {item.label}
                     </>
                   )}
@@ -136,7 +136,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink
           to="/profile"
           onClick={onNavigate}
-          className={({ isActive }) => cn('flex items-center gap-3 rounded-lg px-2.5 py-2', isActive ? 'bg-brand-50' : 'hover:bg-paper')}
+          className={({ isActive }) => cn('flex items-center gap-3 rounded-lg px-2.5 py-2', isActive ? 'bg-brand-100' : 'hover:bg-paper')}
         >
           <PersonAvatar id={profile.id} name={profile.full_name} hasPhoto={profile.has_photo} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
@@ -147,6 +147,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <UserCircle className="size-4 text-slate-400" aria-hidden />
         </NavLink>
+        {profile.role === 'student' && (
+          <NavLink
+            to={I.registration.to}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                'mt-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
+                isActive ? 'bg-brand-100 text-brand-600' : 'text-navy-950 hover:bg-paper hover:text-brand-600',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <I.registration.icon className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-500')} />
+                {I.registration.label}
+              </>
+            )}
+          </NavLink>
+        )}
         <button
           type="button"
           onClick={() => void signOut()}
@@ -266,8 +285,8 @@ export function AppLayout() {
   const location = useLocation()
 
   return (
-    <div className="min-h-screen bg-white">
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line bg-white px-4">
+    <div className="min-h-screen bg-paper">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-3 bg-white px-4 shadow-[0_2px_2px_rgb(0_0_0/0.02),0_1px_0_rgb(0_0_0/0.02)]">
         <button
           type="button"
           className="rounded-lg p-2 text-slate-600 hover:bg-paper lg:hidden"
@@ -279,7 +298,7 @@ export function AppLayout() {
         <Link to="/" className="flex items-center gap-2.5">
           <BrandMark />
           <span className="leading-tight">
-            <span className="block text-base font-bold text-black">Дипломын явц</span>
+            <span className="block text-base font-bold text-heading">Дипломын явц</span>
             <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · МСМ-ийн тэнхим</span>
           </span>
         </Link>
@@ -292,7 +311,7 @@ export function AppLayout() {
         </div>
       </header>
 
-      <aside className="fixed top-[60px] bottom-0 left-0 z-20 hidden w-[260px] border-r border-line bg-white lg:block">
+      <aside className="fixed top-[60px] bottom-0 left-0 z-20 hidden w-[240px] bg-white shadow-[0_0_3px_rgb(0_0_0/0.02),0_0_1px_rgb(0_0_0/0.05)] lg:block">
         <SidebarContent />
       </aside>
 
@@ -314,7 +333,7 @@ export function AppLayout() {
         </div>
       )}
 
-      <main key={location.pathname} className="pt-[60px] lg:pl-[260px]">
+      <main key={location.pathname} className="pt-[60px] lg:pl-[240px]">
         <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">
           <Outlet />
         </div>

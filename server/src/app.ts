@@ -11,6 +11,7 @@ import { authRouter } from './routes/auth.ts'
 import { usersRouter } from './routes/users.ts'
 import { metaRouter } from './routes/meta.ts'
 import { topicsRouter } from './routes/topics.ts'
+import { orgLinkRouter } from './routes/orgLink.ts'
 import { workRouter } from './routes/work.ts'
 import { adminRouter } from './routes/admin.ts'
 import { channelRouter } from './routes/channel.ts'
@@ -22,6 +23,7 @@ import { selfAssessmentRouter } from './routes/selfAssessment.ts'
 import { createAiQueue, type AiQueue } from './ai/analyze.ts'
 import { microsoftRouter } from './routes/microsoft.ts'
 import { createMicrosoftAuth, type MicrosoftAuth } from './lib/m365.ts'
+import { createMailer, type Mailer } from './lib/mailer.ts'
 
 export interface AppDeps {
   db: Database
@@ -30,9 +32,11 @@ export interface AppDeps {
   ai?: AiQueue
   /** Microsoft 365 нэвтрэлт (тестэд хуурамчаар орлуулна); null — идэвхгүй */
   microsoft?: MicrosoftAuth | null
+  /** Имэйл илгээгч (Microsoft-оор нэвтрэх OTP); null — илгээхгүй */
+  mailer?: Mailer | null
 }
 
-export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai = createAiQueue(db, config), microsoft = createMicrosoftAuth(config) }: AppDeps) {
+export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai = createAiQueue(db, config), microsoft = createMicrosoftAuth(config), mailer = createMailer(config) }: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -50,9 +54,10 @@ export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai =
     res.json({ status: 'ok' })
   })
   app.use('/api/auth', authRouter(db, config, limiter))
-  app.use('/api/auth', microsoftRouter(db, config, microsoft))
+  app.use('/api/auth', microsoftRouter(db, config, microsoft, mailer))
   app.use('/api/users', usersRouter(db, config))
   app.use('/api', metaRouter(db, config))
+  app.use('/api', orgLinkRouter(db, config))
   app.use('/api', topicsRouter(db, config))
   app.use('/api', workRouter(db, config, ai))
   app.use('/api', adminRouter(db, config))

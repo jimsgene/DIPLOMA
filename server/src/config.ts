@@ -30,8 +30,11 @@ export interface Config {
     /** Зөвшөөрөх имэйлийн домэйн (жишээ: ufe.edu.mn) */
     allowedDomains: string[]
   } | null
-  /** Имэйл: graph — Microsoft Graph (Mail.Send), log — консолд хэвлэнэ (хөгжүүлэлт), none — илгээхгүй */
-  mail: { provider: 'graph' | 'log' | 'none'; from: string }
+  /**
+   * Имэйл: outlook — холбосон Outlook хайрцгаас (Graph, delegated Mail.Send; `npm run mail:connect`),
+   * graph — тэнхимийн хайрцгаас (application Mail.Send, админы зөвшөөрөлтэй), log — консолд хэвлэнэ, none — илгээхгүй
+   */
+  mail: { provider: 'outlook' | 'graph' | 'log' | 'none'; from: string; tokenFile: string }
   /** Файл: local — сервер дээрх хавтас, azure — Azure Blob Storage */
   storage: { provider: 'local' | 'azure'; azureConnectionString: string; azureContainer: string }
   /** Оюутан өөрөө бүртгүүлэхэд зөвшөөрөх сургуулийн имэйлийн домэйн. Хоосон бол өөрийн бүртгэл хаалттай. */
@@ -72,8 +75,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           }
         : null,
     mail: {
-      provider: env.MAIL_PROVIDER === 'graph' || env.MAIL_PROVIDER === 'log' ? env.MAIL_PROVIDER : 'none',
+      provider: env.MAIL_PROVIDER === 'outlook' || env.MAIL_PROVIDER === 'graph' || env.MAIL_PROVIDER === 'log' ? env.MAIL_PROVIDER : 'none',
       from: env.MAIL_FROM ?? '',
+      tokenFile: env.MAIL_TOKEN_FILE ?? 'server/.data/mail-token.json',
     },
     storage: {
       provider: env.STORAGE_PROVIDER === 'azure' ? 'azure' : 'local',

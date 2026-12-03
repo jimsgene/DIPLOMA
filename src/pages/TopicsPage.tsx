@@ -1,7 +1,7 @@
 // Сэдвийн сан: багш нар сэдэв боловсруулж хэлэлцэнэ (proposed), тэнхим нийтэлнэ (open), оюутан сонгоно
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, LayoutGrid, Lightbulb, List, Lock, MessageCircle, Pencil, Plus, Search, Send, Trash2, Undo2, Users } from 'lucide-react'
+import { ArrowLeft, Check, Copy, ExternalLink, LayoutGrid, Link2, Lightbulb, List, Lock, MessageCircle, Pencil, Plus, RefreshCw, Search, Send, Trash2, Undo2, Users } from 'lucide-react'
 import { useProfile } from '@/auth/AuthProvider'
 import { useToast } from '@/components/toast'
 import {
@@ -229,9 +229,7 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
         <Badge tone="slate">{t.thesis_type_name}</Badge>
         {pending && <Badge tone="amber">Хүсэлт ирсэн</Badge>}
         {t.staff_only && (
-          <Badge tone="navy">
-            <Lock className="size-3" /> Зөвхөн багш нарт
-          </Badge>
+          <Lock className="size-3.5 shrink-0 text-slate-500" role="img" aria-label="Зөвхөн багш нарт" />
         )}
         {staff && (t.similar?.length ?? 0) > 0 && (
           <span title={`Төстэй: ${t.similar!.map((x) => `«${x.title}»`).join(', ')}`}>
@@ -315,9 +313,7 @@ function TopicBadges({ t }: { t: Topic }) {
       )}
       {pending && <Badge tone="amber">Хүсэлт ирсэн</Badge>}
       {t.staff_only && (
-        <Badge tone="navy">
-          <Lock className="size-3" /> Зөвхөн багш нарт
-        </Badge>
+        <Lock className="size-3.5 shrink-0 text-slate-500" role="img" aria-label="Зөвхөн багш нарт" />
       )}
       {staff && (t.similar?.length ?? 0) > 0 && (
         <span title={`Төстэй: ${t.similar!.map((x) => `«${x.title}»`).join(', ')}`}>
@@ -396,12 +392,81 @@ function TopicTable({ list, canChoose, onChoose }: { list: Topic[]; canChoose: b
 type TopicView = 'list' | 'grid'
 const VIEW_KEY = 'dtyaus.topics.view'
 
+/** Байгууллагад илгээх нийтийн холбоос: үүсгэх, хуулах, шинэчлэх, хаах */
+function OrgLinkButton() {
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const { data: token, loading, reload } = useAsync(
+    () => (open ? api<{ token: string | null }>('/topics-org-link').then((r) => r.token) : Promise.resolve(null)),
+    [open],
+  )
+  const [busy, setBusy] = useState(false)
+  const url = token ? `${window.location.origin}/org/${token}` : ''
+
+  async function run(method: 'POST' | 'DELETE') {
+    setBusy(true)
+    try {
+      await api('/topics-org-link', { method })
+      await reload()
+      toast.success(method === 'POST' ? 'Шинэ холбоос үүслээ.' : 'Холбоос хаагдлаа.')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copy() {
+    await navigator.clipboard.writeText(url)
+    toast.success('Холбоос хуулагдлаа.')
+  }
+
+  return (
+    <>
+      <Button variant="secondary" icon={<Link2 className="size-4" />} onClick={() => setOpen(true)}>
+        Байгууллагад холбоос
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Байгууллагад илгээх холбоос">
+        {loading ? (
+          <LoadingState />
+        ) : url ? (
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Холбоос" />
+              <Button icon={<Copy className="size-4" />} onClick={copy}>
+                Хуулах
+              </Button>
+            </div>
+            <div className="flex justify-between gap-2">
+              <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:underline">
+                <ExternalLink className="size-4" /> Нээж харах
+              </a>
+              <div className="flex gap-2">
+                <Button variant="ghost" size="sm" loading={busy} icon={<RefreshCw className="size-4" />} onClick={() => run('POST')}>
+                  Шинэчлэх
+                </Button>
+                <Button variant="ghost" size="sm" disabled={busy} className="text-red-700" onClick={() => run('DELETE')}>
+                  Хаах
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <Button loading={busy} icon={<Link2 className="size-4" />} onClick={() => run('POST')} className="w-full">
+            Холбоос үүсгэх
+          </Button>
+        )}
+      </Dialog>
+    </>
+  )
+}
+
 export function TopicsPage() {
   const me = useProfile()
   const staff = STAFF_ROLES.includes(me.role)
   const { data, loading, error, reload } = useAsync(() => api<{ topics: Topic[] }>('/topics').then((r) => r.topics), [])
   const mine = useAsync(() => (me.role === 'student' ? api<{ project: unknown }>('/projects/mine').then((r) => r.project) : Promise.resolve(null)), [])
-  const [tab, setTab] = useState<'all' | TopicStatus | 'mine' | 'others'>(staff ? 'all' : 'open')
+  const [tab, setTab] = useState<'all' | TopicStatus | 'mine'>(staff ? 'all' : 'open')
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [creating, setCreating] = useState(false)
@@ -419,10 +484,8 @@ export function TopicsPage() {
       .filter((t) =>
         me.role === 'student'
           ? tab === 'mine'
-            ? t.is_mine
-            : tab === 'others'
-              ? t.is_taken && !t.is_mine
-              : t.status === 'open' && !t.is_taken
+            ? t.is_mine || t.proposed_by === me.id
+            : t.status === 'open' && !t.is_taken && !t.is_mine
           : tab === 'all'
             ? true
             : tab === 'mine'
@@ -442,9 +505,12 @@ export function TopicsPage() {
         title={staff ? 'Сэдэв боловсруулах, хэлэлцэх' : 'Дипломын сэдэв сонгох'}
         actions={
           staff && me.role !== 'reviewer' ? (
-            <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-              Сэдэв санал болгох
-            </Button>
+            <div className="flex gap-2">
+              {MANAGER_ROLES.includes(me.role) && <OrgLinkButton />}
+              <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
+                Сэдэв санал болгох
+              </Button>
+            </div>
           ) : me.role === 'student' && !mine.data ? (
             <Link to="/my-thesis" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-[18px] text-sm font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50">
               <Lightbulb className="size-4" /> Өөрийн сэдэв санал болгох
@@ -486,8 +552,7 @@ export function TopicsPage() {
                 ]
               : [
                   { value: 'open', label: 'Сонгох боломжтой', count: (data ?? []).filter((t) => t.status === 'open' && !t.is_taken).length },
-                  ...((data ?? []).some((t) => t.is_mine) ? [{ value: 'mine' as const, label: 'Миний сэдэв' }] : []),
-                  { value: 'others', label: 'Өөр оюутны сонгосон', count: (data ?? []).filter((t) => t.is_taken && !t.is_mine).length },
+                  ...((data ?? []).some((t) => t.is_mine || t.proposed_by === me.id) ? [{ value: 'mine' as const, label: 'Миний сэдэв' }] : []),
                 ]
           }
         />
@@ -521,7 +586,11 @@ export function TopicsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : list.length === 0 ? (
         <Card>
-          <EmptyState icon={<Lightbulb className="size-5" />} title="Сэдэв олдсонгүй" description="Шүүлтүүрээ өөрчлөх эсвэл шинэ сэдэв санал болгоно уу." />
+          {me.role === 'student' && tab === 'open' && !q.trim() && !type ? (
+            <EmptyState icon={<Lightbulb className="size-5" />} title="Одоогоор сонгох боломжтой сэдэв алга" />
+          ) : (
+            <EmptyState icon={<Lightbulb className="size-5" />} title="Сэдэв олдсонгүй" description="Шүүлтүүрээ өөрчлөх эсвэл шинэ сэдэв санал болгоно уу." />
+          )}
         </Card>
       ) : view === 'list' ? (
         <TopicTable list={list} canChoose={canChoose} onChoose={setChoosing} />
@@ -614,9 +683,7 @@ export function TopicDetailPage() {
                 )}
                 <Badge>{t.thesis_type_name}</Badge>
                 {t.staff_only && (
-                  <Badge tone="navy">
-                    <Lock className="size-3" /> Зөвхөн багш нарт харагдана
-                  </Badge>
+                  <Lock className="size-3.5 shrink-0 text-slate-500" role="img" aria-label="Зөвхөн багш нарт" />
                 )}
               </div>
               <h1 className="mt-3 font-display text-2xl leading-tight font-semibold text-navy-900">{t.title}</h1>
@@ -641,6 +708,7 @@ export function TopicDetailPage() {
                 <div>
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase">Байгууллага</p>
                   <p className="mt-1.5 text-[14px] text-slate-700">{t.organization}</p>
+                  {t.org_contact && <p className="mt-0.5 text-[13px] text-slate-500">{t.org_contact}</p>}
                 </div>
               )}
               {t.note && (

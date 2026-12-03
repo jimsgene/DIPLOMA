@@ -1,10 +1,12 @@
 // UC1 — нэвтрэх, өөрийн мэдээлэл, нууц үг солих (FR-01)
 import { Router } from 'express'
+import multer from 'multer'
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
 import { ANONYMOUS, type Database, type Queryable, type Role } from '../db/index.ts'
 import { HttpError } from '../lib/errors.ts'
+import { getStorage } from '../lib/storage.ts'
 import { enqueueEmail, managerIds, notify } from '../lib/access.ts'
 import type { LoginLimiter } from '../auth/loginLimiter.ts'
 import { asUser, requireAuth } from '../auth/middleware.ts'
@@ -35,6 +37,16 @@ const signupSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
 })
+
+const PHOTO_MAX_BYTES = 3 * 1024 * 1024
+
+/** Зургийн төрлийг эхний байтаар тодорхойлно */
+export function imageExt(b: Buffer): 'jpg' | 'png' | 'webp' | null {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg'
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png'
+  if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp'
+  return null
+}
 
 export function authRouter(db: Database, config: Config, limiter: LoginLimiter): Router {
   const r = Router()
@@ -123,6 +135,40 @@ export function authRouter(db: Database, config: Config, limiter: LoginLimiter):
       q.query(`update users set ${sets.join(', ')} where id = $${params.length} returning ${ME_COLUMNS}`, params),
     )
     res.json({ user: rows[0] })
+  })
+
+  // Профайл зураг: JPEG, PNG, WebP, 3 MB хүртэл. Төрлийг файлын эхний байтаар шалгана (өргөтгөлд итгэхгүй).
+  const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES, files: 1 } })
+  r.post('/me/photo', auth, (req, res, next) => {
+    photoUpload.single('photo')(req, res, (err: unknown) => {
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'too_large', 'Зураг 3 MB-аас ихгүй байна.'))
+      next(err)
+    })
+  }, async (req, res) => {
+    const file = req.file
+    if (!file) throw new HttpError(400, 'validation', 'Зураг сонгоно уу.')
+    const ext = imageExt(file.buffer)
+    if (!ext) throw new HttpError(400, 'validation', 'Зөвхөн JPEG, PNG, WebP зураг оруулна.')
+    const key = `photos/user-${req.user!.id}-${randomBytes(6).toString('hex')}.${ext}`
+    const storage = getStorage(config)
+    await storage.put(key, file.buffer, `image/${ext === 'jpg' ? 'jpeg' : ext}`)
+    const { old, user } = await asUser(db, req, async (q) => {
+      const prev = await q.query<{ photo_key: string | null }>(`select photo_key from users where id = $1`, [req.user!.id])
+      const { rows } = await q.query(`update users set photo_key = $1 where id = $2 returning ${ME_COLUMNS}`, [key, req.user!.id])
+      return { old: prev.rows[0]?.photo_key ?? null, user: rows[0] }
+    })
+    if (old && old !== key) await storage.remove(old).catch(() => {})
+    res.json({ user })
+  })
+
+  r.delete('/me/photo', auth, async (req, res) => {
+    const { old, user } = await asUser(db, req, async (q) => {
+      const prev = await q.query<{ photo_key: string | null }>(`select photo_key from users where id = $1`, [req.user!.id])
+      const { rows } = await q.query(`update users set photo_key = null where id = $1 returning ${ME_COLUMNS}`, [req.user!.id])
+      return { old: prev.rows[0]?.photo_key ?? null, user: rows[0] }
+    })
+    if (old) await getStorage(config).remove(old).catch(() => {})
+    res.json({ user })
   })
 
   r.post('/password', auth, async (req, res) => {

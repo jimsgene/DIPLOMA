@@ -7,6 +7,7 @@ import { Card, EmptyState } from '@/components/ui'
 import { MANAGER_ROLES, STAFF_ROLES, TEACHER_ROLES } from '@/lib/labels'
 import { MetaProvider } from '@/lib/meta'
 import { LoginPage, SignupPage } from '@/pages/LoginPage'
+import { OrgTopicsPage } from '@/pages/OrgTopicsPage'
 import { WelcomePage } from '@/pages/SelfAssessmentPage'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/PasswordResetPages'
 import { DashboardPage } from '@/pages/DashboardPage'
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/forgot" element={<ForgotPasswordPage />} />
             <Route path="/reset" element={<ResetPasswordPage />} />
+            <Route path="/org/:token" element={<OrgTopicsPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<RequireRole roles={['student']} />}>
                 <Route path="/welcome" element={<WelcomePage />} />

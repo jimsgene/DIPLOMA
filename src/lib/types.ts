@@ -113,6 +113,8 @@ export interface Topic {
   /** Excel-д бичигдсэн сонгосон оюутны нэр */
   selected_students: string
   note: string
+  /** Байгууллагын холбоосоор ирсэн саналын холбоо барих мэдээлэл (зөвхөн багш нарт) */
+  org_contact?: string
   /** Зөвхөн оюутанд: энэ сэдэв минийх эсэх, өөр оюутан сонгосон эсэх */
   is_mine?: boolean
   is_taken?: boolean
