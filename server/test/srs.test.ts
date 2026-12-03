@@ -476,3 +476,44 @@ describe('Нарийн бичгийн самбар, бэлтгэл (FR-HYN-03, F
     assert.equal(other.status, 403)
   })
 })
+
+describe('Логикийн засвар (2026-12-03)', () => {
+  test('огноон харьцуулалт Улаанбаатарын цагаар (TimeZone)', async () => {
+    const { rows } = await db.tx(sys, (q) => q.query<{ tz: string }>(`select current_setting('TimeZone') as tz`))
+    assert.equal(rows[0].tz, 'Asia/Ulaanbaatar')
+  })
+
+  test('оноогүй шүүмжийг илгээхэд талбарын алдаа буцаана', async () => {
+    await db.tx(sys, async (q) => {
+      await q.query(`delete from reviews where project_id = $1`, [P.p4])
+      await q.query(`insert into reviews (project_id, reviewer_id, status) values ($1, $2, 'draft')`, [P.p4, ids.t2])
+    })
+    const noScore = await request(app).put(`/api/projects/${P.p4}/review`).set(as('sec')).send({ conclusion: 'Хамгаалуулна.', submit: true })
+    assert.equal(noScore.status, 400)
+    assert.ok(noScore.body.error.fields.score_percent)
+    await db.tx(sys, (q) => q.query(`delete from reviews where project_id = $1`, [P.p4]))
+  })
+
+  test('тулгасны дараа оноо өөрчлөгдвөл тулгалт хүчингүй; үе шатны жинг тулгасан үед өөрчлөхгүй', async () => {
+    assert.equal((await request(app).post('/api/gradebook/check').set(as('sec'))).status, 204)
+    const w = await request(app).patch(`/api/milestones/${ms.insp1}`).set(as('head')).send({ max_score: 15 })
+    assert.equal(w.status, 409)
+    await db.tx(sys, (q) => q.query(`update evaluation_scores set score = 19 where criterion_id = $1`, [crit.insp1[0]]))
+    const { rows } = await db.tx(sys, (q) => q.query<{ grades_status: string }>(`select grades_status from academic_years where is_active`))
+    assert.equal(rows[0].grades_status, 'open', 'тулгасан тоо өөрчлөгдсөн тул дахин тулгана')
+    assert.equal((await request(app).post('/api/gradebook/approve').set(as('head'))).status, 409, 'тулгаагүй дүнг батлахгүй')
+  })
+
+  test('Excel-ээр оюутан сонгосон сэдвийг өөр оюутан API-аар сонгохгүй', async () => {
+    await addUser('s6', 'student', 'B23FA1006')
+    const token = (await login('s6')).body.token as string
+    const t = await db.tx(sys, (q) =>
+      q.query<{ id: number }>(
+        `insert into topics (academic_year_id, thesis_type, title, proposed_by, status, selected_students) values ($1, 'development', 'Excel-ээр сонгогдсон сэдэв', $2, 'open', 'Б.Бат') returning id`,
+        [yearId, ids.t1],
+      ),
+    )
+    const res = await request(app).post('/api/projects').set({ Authorization: `Bearer ${token}` }).send({ topic_id: t.rows[0].id })
+    assert.equal(res.status, 409)
+  })
+})

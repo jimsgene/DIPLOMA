@@ -267,7 +267,7 @@ export function topicsRouter(db: Database, config: Config): Router {
       if (v.topic_id) {
         const t = await loadTopic(q, v.topic_id)
         if (t.status !== 'open' || t.staff_only) throw new HttpError(409, 'topic_closed', 'Энэ сэдэв сонгох боломжгүй байна.')
-        if (t.project_id) throw new HttpError(409, 'topic_taken', 'Энэ сэдвийг өөр оюутан сонгосон байна.')
+        if (t.project_id || (t as { selected_students?: string }).selected_students) throw new HttpError(409, 'topic_taken', 'Энэ сэдвийг өөр оюутан сонгосон байна.')
         topicId = t.id
         notifyIds = [...notifyIds, t.proposed_by]
       } else {

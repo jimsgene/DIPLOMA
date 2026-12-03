@@ -41,6 +41,8 @@ const reviewSchema = z.object({
   score_percent: z.number().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' }).nullable().default(null),
   submit: z.boolean().default(false),
 })
+  .refine((v) => !v.submit || v.score_percent !== null, { error: 'Илгээхийн өмнө оноог (%) оруулна уу.', path: ['score_percent'] })
+  .refine((v) => !v.submit || v.conclusion.length > 0, { error: 'Илгээхийн өмнө дүгнэлтээ бичнэ үү.', path: ['conclusion'] })
 
 export function adminRouter(db: Database, config: Config): Router {
   const r = Router()
@@ -172,6 +174,15 @@ export function adminRouter(db: Database, config: Config): Router {
     const id = idParam.parse(req.params.id)
     const v = milestonePatch.parse(req.body)
     await asUser(db, req, async (q) => {
+      if (v.max_score !== undefined || v.quorum !== undefined) {
+        const st = await q.query<{ grades_status: string }>(
+          `select y.grades_status from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
+          [id],
+        )
+        if (st.rows[0] && st.rows[0].grades_status !== 'open') {
+          throw new HttpError(409, 'grades_locked', 'Дүн тулгагдсан эсвэл батлагдсан тул үе шатны оноо, кворыг өөрчлөхгүй. Эрхлэгч эхлээд дахин нээнэ.')
+        }
+      }
       const sets: string[] = []
       const params: unknown[] = []
       for (const [k, val] of Object.entries(v)) {

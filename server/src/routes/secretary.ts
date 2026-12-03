@@ -133,7 +133,7 @@ async function board(q: Queryable, yearId: number) {
                   and (m.code <> 'final_defense' or p.pre_defense_result = 'passed')) as slots,
               (select count(*)::int from v_milestone_scores v join p on p.id = v.project_id where v.milestone_id = m.id and v.status = 'ok'
                   and (m.code <> 'final_defense' or p.pre_defense_result = 'passed')) as scored,
-              (select count(*)::int from v_milestone_scores v join p on p.id = v.project_id where v.milestone_id = m.id and v.status = 'partial') as partial,
+              (select count(*)::int from v_milestone_scores v join p on p.id = v.project_id where v.milestone_id = m.id and v.status = 'ok' and v.evaluator_count < v.quorum) as partial,
               (select count(*)::int from v_milestone_scores v join p on p.id = v.project_id, y where v.milestone_id = m.id and v.spread > y.divergence_delta) as divergent,
               (select count(distinct n.project_id)::int from protocol_notes n join p on p.id = n.project_id where n.milestone_id = m.id) as protocols,
               (select count(*)::int from p where m.code <> 'final_defense' or p.pre_defense_result = 'passed') as eligible
@@ -195,8 +195,8 @@ async function board(q: Queryable, yearId: number) {
       no: 9, phase: 'inspection', automation: 'full', title: 'Үзлэгийн үнэлгээг нэгтгэх',
       done: sum(insp, (m) => m.scored), total: sum(insp, (m) => m.eligible), status: 'auto',
       detail:
-        `Квор хангасан ${sum(insp, (m) => m.scored)}/${sum(insp, (m) => m.eligible)}` +
-        (sum(insp, (m) => m.partial) ? ` · дутуу ${sum(insp, (m) => m.partial)}` : '') +
+        `Үнэлэгдсэн ${sum(insp, (m) => m.scored)}/${sum(insp, (m) => m.eligible)}` +
+        (sum(insp, (m) => m.partial) ? ` · квороос цөөн ${sum(insp, (m) => m.partial)}` : '') +
         (sum(insp, (m) => m.divergent) ? ` · зөрүүтэй ${sum(insp, (m) => m.divergent)}` : ''),
       link: '/gradebook',
     },
@@ -262,7 +262,7 @@ async function board(q: Queryable, yearId: number) {
   const alerts: { tone: 'red' | 'amber'; text: string; link: string }[] = []
   if (c.reviews_overdue) alerts.push({ tone: 'red', text: `${c.reviews_overdue} шүүмжийн хугацаа хэтэрсэн`, link: '/reviews' })
   const partial = sum(ms, (m) => (m.past ? m.partial : 0))
-  if (partial) alerts.push({ tone: 'amber', text: `Хугацаа өнгөрсөн үзлэгт ${partial} төслийн үнэлгээ квор хүрээгүй («Дутуу»)`, link: '/gradebook' })
+  if (partial) alerts.push({ tone: 'amber', text: `Хугацаа өнгөрсөн үзлэгт ${partial} төслийг квороос цөөн багш үнэлсэн`, link: '/gradebook' })
   const divergent = sum(ms, (m) => m.divergent)
   if (divergent) alerts.push({ tone: 'amber', text: `${divergent} тохиолдолд үнэлгээчдийн зөрүү их — хэлэлцэх`, link: '/gradebook' })
   if (c.passed > 0 && c.reviews_assigned < c.passed) {

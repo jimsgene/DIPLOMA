@@ -251,7 +251,8 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
     const note = z.string().trim().max(2000).optional().parse(req.body?.note) || null
     const ext = fileName.toLowerCase().split('.').pop()
     const storageKey = `${projectId}/${milestoneId}/${randomUUID()}.${ext}`
-    await getStorage(config).put(storageKey, file.buffer, mime)
+    const storage = getStorage(config)
+    await storage.put(storageKey, file.buffer, mime)
 
     const row = await asUser(db, req, async (q) => {
       const m = await milestoneOf(q, projectId, milestoneId)
@@ -275,6 +276,10 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
         req.user!.id,
       )
       return ins.rows[0]
+    }).catch(async (err) => {
+      // Хадгалагдаагүй илгээмжийн файл санд өнчин үлдэхгүй
+      await storage.remove(storageKey).catch(() => {})
+      throw err
     })
     void ai.enqueue(row.id)
     res.status(201).json({ submission: { ...row, file_name: fileName, mime_type: mime, size_bytes: file.size } })
@@ -305,9 +310,9 @@ export function workRouter(db: Database, config: Config, ai: AiQueue): Router {
       // Оюутан нэг үе шатанд гүнзгий шалгалтыг хязгаартай хүснэ (токен хэмнэнэ); багш хязгааргүй
       if (kind === 'deep' && req.user!.role === 'student') {
         const used = await q.query<{ n: number }>(
-          `select count(*)::int n from ai_requests a join submissions s on s.id = a.submission_id join users u on u.id = a.requested_by
-            where a.kind = 'deep' and s.project_id = $1 and s.milestone_id = $2 and u.role = 'student'`,
-          [s.project_id, s.milestone_id],
+          `select count(*)::int n from ai_requests a join submissions s on s.id = a.submission_id
+            where a.kind = 'deep' and s.project_id = $1 and s.milestone_id = $2 and a.requested_by = $3`,
+          [s.project_id, s.milestone_id, req.user!.id],
         )
         if (used.rows[0].n >= DEEP_CHECKS_PER_STUDENT) {
           throw new HttpError(429, 'quota', `Нэг үзлэгт гүнзгий AI шалгалтыг ${DEEP_CHECKS_PER_STUDENT} удаа хүснэ. Скриптийн шалгалт хязгааргүй.`)

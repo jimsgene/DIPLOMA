@@ -27,12 +27,16 @@ export interface Database {
   close(): Promise<void>
 }
 
+export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Asia/Ulaanbaatar'
+
 export const ANONYMOUS: RequestContext = { userId: null, role: null }
 
 async function applyContext(q: Queryable, ctx: RequestContext) {
-  await q.query(`select set_config('app.user_id', $1, true), set_config('app.role', $2, true)`, [
+  // TimeZone: «хугацаа хэтэрсэн», current_date зэрэг огноон харьцуулалтыг серверийн бүсээс үл хамааран Улаанбаатарын цагаар
+  await q.query(`select set_config('app.user_id', $1, true), set_config('app.role', $2, true), set_config('TimeZone', $3, true)`, [
     ctx.userId === null ? '' : String(ctx.userId),
     ctx.role ?? '',
+    APP_TIME_ZONE,
   ])
 }
 
