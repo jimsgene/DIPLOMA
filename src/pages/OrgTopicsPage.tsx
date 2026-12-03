@@ -1,7 +1,8 @@
 // Байгууллагад илгээсэн холбоос: нэвтрэлтгүйгээр нээлттэй сэдвүүдийг харж, шинэ сэдэв санал болгоно
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Building2, CheckCircle2, GraduationCap, Search, Send } from 'lucide-react'
+import { Building2, CheckCircle2, Search, Send } from 'lucide-react'
+import { BrandMark } from '@/components/AppLayout'
 import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, Select, Textarea } from '@/components/ui'
 import { api, fieldErrors } from '@/lib/http'
 import { useAsync } from '@/lib/useAsync'
@@ -22,11 +23,9 @@ export function OrgTopicsPage() {
 
   return (
     <div className="min-h-screen bg-paper">
-      <header className="bg-white shadow-sm">
+      <header className="bg-surface shadow-sm">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-brand-600 text-white" aria-hidden>
-            <GraduationCap className="size-5" />
-          </span>
+          <BrandMark />
           <div>
             <p className="font-bold text-heading">Дипломын сэдвийн сан</p>
             <p className="text-xs text-slate-500">СЭЗИС · МСМ-ийн тэнхим{data ? ` · ${data.year}` : ''}</p>

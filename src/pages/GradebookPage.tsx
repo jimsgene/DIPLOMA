@@ -230,7 +230,7 @@ export function GradebookPage() {
               <tbody>
                 {projects.map((p) => (
                   <tr key={p.id} className="group hover:bg-paper/60">
-                    <Td className="sticky left-0 z-10 bg-white group-hover:bg-paper">
+                    <Td className="sticky left-0 z-10 bg-surface group-hover:bg-paper">
                       <p className="text-[13px] font-semibold text-slate-900">
                         {p.members.map((m) => m.full_name).join(', ')}
                         <span className="ml-1.5 text-xs font-normal text-slate-400">{p.members.map((m) => m.student_code).join(', ')}</span>

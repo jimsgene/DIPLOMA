@@ -46,7 +46,7 @@ function Hero({ title, children, aside }: { title?: string; children?: React.Rea
             {formatLongDate()} · {ROLE_LABEL[profile.role]}
             {meta?.year ? ` · ${cohortLabel(meta.year)}` : ''}
           </p>
-          <h1 className="mt-2 text-[22px] leading-tight font-bold text-black sm:text-[26px]">
+          <h1 className="mt-2 text-[22px] leading-tight font-bold text-navy-950 sm:text-[26px]">
             {greeting()}, <span className="text-brand-700">{shortName(profile.full_name)}</span>
           </h1>
           {title && <p className="mt-1.5 text-sm font-semibold text-slate-500 sm:text-[15px]">{title}</p>}
@@ -102,7 +102,7 @@ function StudentDashboard() {
         {next ? (
           <Link
             to={p ? `/work/${p.id}/${next.id}` : '/assignments'}
-            className="group inline-flex items-center gap-4 rounded-lg border border-line bg-white py-2.5 pr-5 pl-2.5 transition-colors hover:border-brand-300"
+            className="group inline-flex items-center gap-4 rounded-lg border border-line bg-surface py-2.5 pr-5 pl-2.5 transition-colors hover:border-brand-300"
           >
             <span className="flex size-10 items-center justify-center rounded-lg bg-brand-600 text-white">
               <FileUp className="size-5" />
@@ -192,11 +192,11 @@ function StaffDashboard() {
     <>
       <Hero>
         <div className="flex flex-wrap gap-2">
-          <Link to="/assignments" className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-[18px] text-sm font-semibold text-white hover:bg-brand-700">
+          <Link to="/assignments" className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-[18px] text-sm font-semibold text-white hover:bg-brand-500">
             <ClipboardCheck className="size-4" /> Үнэлгээ рүү
           </Link>
           {me.role !== 'reviewer' && (
-            <Link to="/topics" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-[18px] text-sm font-semibold text-navy-900 ring-1 ring-control ring-inset hover:bg-paper">
+            <Link to="/topics" className="inline-flex h-9 items-center gap-2 rounded-lg bg-surface px-[18px] text-sm font-semibold text-navy-900 ring-1 ring-control ring-inset hover:bg-paper">
               <Lightbulb className="size-4" /> Сэдэв санал болгох
             </Link>
           )}
@@ -289,16 +289,16 @@ function ManagerDashboard() {
             ['Нээлттэй сэдэв', c.topics_open],
             ['Батлагдсан', c.projects_approved],
           ].map(([l, v]) => (
-            <div key={l} className="rounded-lg border border-line bg-white px-4 py-3">
+            <div key={l} className="rounded-lg border border-line bg-surface px-4 py-3">
               <p className="text-sm font-semibold text-heading">{l}</p>
-              <p className="mt-1 text-2xl font-bold text-black tabular">{v}</p>
+              <p className="mt-1 text-2xl font-bold text-navy-950 tabular">{v}</p>
             </div>
           ))}
         </div>
       </Hero>
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {funnel.map((f) => (
-          <Link key={f.label} to={f.to} className="group rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift">
+          <Link key={f.label} to={f.to} className="group panel hover-lift p-5 ">
             <div className="flex items-center gap-2.5">
               <span className="rounded-lg bg-brand-50 p-1.5 text-brand-600">
                 <f.icon className="size-4" />
@@ -340,7 +340,7 @@ function ManagerDashboard() {
               { to: '/gradebook', icon: Sheet, t: 'Дүнгийн нэгтгэл' },
               { to: '/reviews', icon: GraduationCap, t: 'Шүүмж' },
             ].map((x) => (
-              <Link key={x.to} to={x.to} className="rounded-xl bg-paper p-4 ring-1 ring-line transition hover:bg-white hover:shadow-card">
+              <Link key={x.to} to={x.to} className="rounded-xl bg-paper p-4 ring-1 ring-line transition hover:bg-surface hover:shadow-card">
                 <x.icon className="size-5 text-brand-600" />
                 <p className="mt-3 text-[13.5px] font-semibold text-slate-900">{x.t}</p>
               </Link>

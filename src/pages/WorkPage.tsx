@@ -51,7 +51,7 @@ function FilePreview({ submission, onClose }: { submission: Submission | null; o
       description={submission ? `${submission.version}-р хувилбар · ${fileSize(submission.size_bytes)} · ${formatDateTime(submission.created_at)}` : undefined}
       footer={
         state.url && (
-          <a href={state.url} download={submission?.file_name} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+          <a href={state.url} download={submission?.file_name} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
             <Download className="size-4" /> Татах
           </a>
         )
@@ -129,7 +129,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
         />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-slate-500">Миний үнэлгээ</p>
-          <p className="text-lg font-bold text-black">
+          <p className="text-lg font-bold text-navy-950">
             {formatScore(total)} <span className="text-sm font-medium text-slate-500">/ {formatScore(max)}</span>
           </p>
         </div>
@@ -169,7 +169,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
                       aria-invalid={bad}
                       onChange={(e) => setScores((s) => ({ ...s, [c.id]: e.target.value }))}
                       className={cn(
-                        'h-9 w-[68px] rounded-lg border bg-white px-2 text-right font-display text-sm font-semibold tabular focus:outline-none focus:ring-4',
+                        'h-9 w-[68px] rounded-lg border bg-surface px-2 text-right font-display text-sm font-semibold tabular focus:outline-none focus:ring-4',
                         bad ? 'border-red-400 focus:ring-red-100' : 'border-line focus:border-brand-500 focus:ring-brand-100',
                       )}
                     />
@@ -344,7 +344,7 @@ export function WorkView({ projectId, milestoneId, embedded = false, onChanged }
             )}
           </div>
         </div>
-        <div className="flex items-center gap-4 rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+        <div className="flex items-center gap-4 panel px-5 py-4 ">
           <ScoreRing
             value={data.points?.points ?? null}
             max={milestone.max_score}
@@ -420,7 +420,7 @@ export function WorkView({ projectId, milestoneId, embedded = false, onChanged }
                       key={s.id}
                       className={cn(
                         'flex flex-wrap items-center gap-3 rounded-2xl border p-2 pr-3 transition-colors',
-                        selected?.id === s.id ? 'border-brand-200 bg-brand-50/50' : 'border-line bg-white',
+                        selected?.id === s.id ? 'border-brand-200 bg-brand-50/50' : 'border-line bg-surface',
                       )}
                     >
                       <button type="button" onClick={() => setSelectedId(s.id)} className="min-w-0 flex-1 text-left">

@@ -23,7 +23,7 @@ function DateNode({ date, tone }: { date: string | null; tone: NodeTone }) {
     done: 'bg-emerald-600 text-white',
     current: 'bg-brand-600 text-white ring-4 ring-brand-100',
     late: 'bg-red-600 text-white',
-    upcoming: 'bg-white text-brand-600 ring-2 ring-brand-200',
+    upcoming: 'bg-surface text-brand-600 ring-2 ring-brand-200',
     closed: 'bg-muted text-slate-500',
   }[tone]
   return (
@@ -71,7 +71,7 @@ function TimelineStep({
             {aside}
             <ChevronDown className={cn('size-5 shrink-0 text-slate-400 transition-transform', open && 'rotate-180 text-brand-600')} aria-hidden />
           </button>
-          {open && <div className="border-t border-black/5 px-5 pt-4 pb-5">{children}</div>}
+          {open && <div className="border-t border-line px-5 pt-4 pb-5">{children}</div>}
         </Card>
       </div>
     </li>
@@ -98,7 +98,7 @@ function StudentAssignments({ data, onChanged }: { data: { project: { id: number
           title="Эхлээд дипломын сэдвээ сонгоно уу"
           description="Сэдэв тань батлагдсаны дараа I, II, III үзлэг болон хамгаалалтын даалгавар энд гарч ирнэ."
           action={
-            <Link to="/topics" className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+            <Link to="/topics" className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
               Сэдвийн сан руу <ArrowRight className="size-4" />
             </Link>
           }

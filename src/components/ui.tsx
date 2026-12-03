@@ -9,6 +9,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { CountUp } from '@/lib/motion'
 import { AlertTriangle, Inbox, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
 import { cn, errorMessage } from '@/lib/utils'
 
@@ -17,11 +18,11 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 
 type ButtonSize = 'sm' | 'md' | 'lg'
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-muted disabled:text-slate-400',
-  ink: 'bg-navy-900 text-white hover:bg-navy-800 disabled:bg-navy-900/50',
-  secondary: 'bg-white text-navy-900 ring-1 ring-inset ring-control hover:bg-paper disabled:text-slate-400',
+  primary: 'bg-brand-600 text-white hover:bg-brand-500 disabled:bg-muted disabled:text-slate-400',
+  ink: 'bg-navy-900 text-surface hover:bg-navy-800 disabled:bg-navy-900/50',
+  secondary: 'bg-surface text-navy-900 ring-1 ring-inset ring-control hover:bg-paper disabled:text-slate-400',
   ghost: 'text-navy-800 hover:bg-muted disabled:text-slate-400',
-  danger: 'bg-white text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 disabled:text-red-300',
+  danger: 'bg-surface text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 disabled:text-red-300',
   success: 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-600/50',
   ai: 'bg-ai text-white hover:brightness-110 disabled:opacity-50',
 }
@@ -58,7 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 // ------------------------------------------------------------------ Form controls
 const controlBase =
-  'w-full rounded-lg border border-control bg-white px-3 text-sm text-navy-900 placeholder:text-[#adb5bd] transition-colors focus:border-brand-600 focus:outline-none disabled:bg-muted disabled:text-slate-500 aria-[invalid=true]:border-red-500 aria-[invalid=true]:text-red-700'
+  'w-full rounded-lg border border-control bg-surface px-3 text-sm text-navy-900 placeholder:text-[#adb5bd] transition-colors focus:border-brand-600 focus:outline-none disabled:bg-muted disabled:text-slate-500 aria-[invalid=true]:border-red-500 aria-[invalid=true]:text-red-700'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(controlBase, 'h-9', className)} {...props} />
@@ -109,12 +110,12 @@ export function Field({
 
 // ------------------------------------------------------------------ Card
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn('rounded-t-none rounded-b-[5px] border-t-[5px] border-t-brand-600 bg-white shadow-card', className)}>{children}</section>
+  return <section className={cn('panel', className)}>{children}</section>
 }
 
 export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
+    <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
       <div className="min-w-0">
         <h2 className="text-base font-bold text-heading">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
@@ -149,7 +150,7 @@ const toneClasses: Record<Tone, string> = {
   green: 'bg-emerald-50 text-emerald-800',
   amber: 'bg-accent-50 text-accent-600',
   red: 'bg-red-50 text-red-700',
-  navy: 'bg-navy-900 text-white',
+  navy: 'bg-navy-900 text-surface',
   ai: 'bg-ai-50 text-ai-600',
 }
 const dotClasses: Record<Tone, string> = {
@@ -158,7 +159,7 @@ const dotClasses: Record<Tone, string> = {
   green: 'bg-emerald-500',
   amber: 'bg-accent-500',
   red: 'bg-red-500',
-  navy: 'bg-white',
+  navy: 'bg-surface',
   ai: 'bg-ai-500',
 }
 
@@ -263,12 +264,12 @@ export function StatCard({
     ai: 'bg-ai-50 text-ai-600',
   }[tone]
   return (
-    <div className="group rounded-lg border border-line bg-white px-5 py-4">
+    <div className="group panel hover-lift px-5 py-4">
       <div className="flex items-center gap-2.5">
         {icon && <span className={cn('rounded-lg p-1.5', iconTone)}>{icon}</span>}
         <p className="text-sm font-semibold text-heading">{label}</p>
       </div>
-      <p className="mt-3 text-[28px] leading-none font-bold text-navy-900 tabular">{value}</p>
+      <p className="mt-3 text-[28px] leading-none font-bold text-navy-900 tabular">{typeof value === 'number' ? <CountUp value={value} /> : value}</p>
       {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
     </div>
   )
@@ -319,7 +320,7 @@ export function Tabs<T extends string>({
           onClick={() => onChange(it.value)}
           className={cn(
             'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-all',
-            value === it.value ? 'bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-black',
+            value === it.value ? 'bg-surface text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950',
           )}
         >
           {it.label}
@@ -438,7 +439,7 @@ export function Dialog({
         onClose()
       }}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-white p-0 text-slate-800 shadow-2xl',
+        'm-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-0 text-slate-800 shadow-2xl',
         { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', full: 'max-w-6xl' }[size],
       )}
     >
@@ -511,7 +512,7 @@ export function Table({ children, className }: { children: ReactNode; className?
 }
 export function Th({ children, className, ...props }: { children?: ReactNode; className?: string } & React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th className={cn('border-b border-line bg-white px-3 py-4 text-sm font-bold text-black', className)} {...props}>
+    <th className={cn('border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950', className)} {...props}>
       {children}
     </th>
   )

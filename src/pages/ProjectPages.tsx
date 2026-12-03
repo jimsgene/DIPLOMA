@@ -121,7 +121,7 @@ function ProjectHero({ d, registered }: { d: ProjectDetail; registered: boolean 
               </Badge>
               <span className="text-xs font-medium text-slate-500">{p.thesis_type_name}</span>
             </div>
-            <h2 className="mt-3 text-[22px] leading-tight font-bold text-black">{p.title}</h2>
+            <h2 className="mt-3 text-[22px] leading-tight font-bold text-navy-950">{p.title}</h2>
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px] text-slate-600">
               <div className="flex -space-x-2">
                 {p.members.map((m) => (
@@ -292,7 +292,7 @@ export function MyThesisPage() {
               type="button"
               onClick={() => (o.k === 'choose' ? navigate('/topics') : setMode('own'))}
               className={cn(
-                'group flex items-start gap-4 rounded-2xl border bg-white p-5 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift',
+                'group flex items-start gap-4 rounded-2xl border bg-surface p-5 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift',
                 mode === o.k && o.k === 'own' ? 'border-brand-300 ring-4 ring-brand-100' : 'border-line',
               )}
             >

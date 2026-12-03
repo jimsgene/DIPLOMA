@@ -123,7 +123,7 @@ function Composer({ onPosted }: { onPosted: () => void }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 text-left shadow-card transition hover:shadow-lift"
+        className="flex w-full items-center gap-3 panel hover-lift px-4 py-3.5 text-left "
       >
         <Avatar name={me.full_name} />
         <span className="flex-1 rounded-xl bg-paper px-4 py-2.5 text-sm text-slate-400 ring-1 ring-line">Мэдэгдэл бичих эсвэл үзлэгийн даалгавар үүсгэх…</span>
@@ -431,7 +431,7 @@ function PostCard({ post, projectId, onChanged, highlight }: { post: Post; proje
   }
 
   return (
-    <article id={`post-${post.id}`} className={cn('scroll-mt-24 overflow-hidden rounded-2xl border bg-white shadow-card', highlight ? 'border-brand-300 ring-4 ring-brand-100' : 'border-line')}>
+    <article id={`post-${post.id}`} className={cn('scroll-mt-24 overflow-hidden rounded-2xl border bg-surface shadow-card', highlight ? 'border-brand-300 ring-4 ring-brand-100' : 'border-line')}>
       {post.kind === 'assignment' && <div className="h-1 bg-ai" aria-hidden />}
       <div className="px-5 pt-4">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -630,7 +630,7 @@ export function ChannelPage() {
             </ul>
           </Card>
           {teacher && (
-            <Link to="/gradebook" className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-lift">
+            <Link to="/gradebook" className="flex items-center gap-3 panel hover-lift p-4 ">
               <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                 <BarChart3 className="size-5" />
               </span>

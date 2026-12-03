@@ -223,7 +223,7 @@ export function StatsDashboard() {
           { l: 'AI нийцлийн дундаж', v: aiAvg === null ? '—' : `${aiAvg.toFixed(1)}%`, h: 'үнэлгээтэй илгээмжээр' },
           { l: 'Багш − AI зөрүү', v: gap === null ? '—' : `${gap > 0 ? '+' : ''}${gap.toFixed(1)}`, h: 'хувийн нэгжээр; эерэг бол багш өндөр үнэлсэн' },
         ].map((s) => (
-          <div key={s.l} className="rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+          <div key={s.l} className="panel px-5 py-4 ">
             <p className="text-[13px] text-slate-500">{s.l}</p>
             <p className="mt-2 font-display text-[28px] leading-none font-semibold text-navy-900 tabular">{s.v}</p>
             <p className="mt-2 text-xs text-slate-500">{s.h}</p>

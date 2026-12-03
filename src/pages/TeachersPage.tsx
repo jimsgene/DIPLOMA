@@ -75,7 +75,7 @@ export function TeachersPage() {
               key={t.id}
               type="button"
               onClick={() => setOpen(t)}
-              className="group flex animate-rise flex-col rounded-b-[5px] border-t-[5px] border-t-brand-600 bg-white text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
+              className="group flex animate-rise flex-col panel hover-lift text-left"
               style={{ animationDelay: `${i * 40}ms` }}
             >
               <div className="flex items-center gap-4 px-5 pt-5">

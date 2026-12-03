@@ -209,7 +209,7 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
   return (
     <article
       className={cn(
-        'group flex flex-col rounded-lg border bg-white p-5 transition-colors hover:border-brand-300',
+        'group flex flex-col rounded-lg border bg-surface p-5 transition-colors hover:border-brand-300',
         t.is_mine ? 'border-brand-500 ring-1 ring-brand-500' : 'border-line',
         takenByOther && 'opacity-70',
       )}
@@ -512,7 +512,7 @@ export function TopicsPage() {
               </Button>
             </div>
           ) : me.role === 'student' && !mine.data ? (
-            <Link to="/my-thesis" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-[18px] text-sm font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50">
+            <Link to="/my-thesis" className="inline-flex h-9 items-center gap-2 rounded-lg bg-surface px-[18px] text-sm font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50">
               <Lightbulb className="size-4" /> Өөрийн сэдэв санал болгох
             </Link>
           ) : undefined
@@ -571,7 +571,7 @@ export function TopicsPage() {
               onClick={() => setView(v)}
               className={cn(
                 'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm transition-colors',
-                view === v ? 'bg-white font-semibold text-black shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-black',
+                view === v ? 'bg-surface font-semibold text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950',
               )}
             >
               <Icon className="size-4" aria-hidden />

@@ -68,7 +68,7 @@ function CriteriaEditor({ m, onChanged, readOnly }: { m: SettingsMilestone; onCh
           const e = edits[c.id] ?? {}
           const dirty = Object.keys(e).length > 0
           return (
-            <li key={c.id} className="rounded-xl border border-line bg-white p-3">
+            <li key={c.id} className="rounded-xl border border-line bg-surface p-3">
               <div className="flex items-start gap-3">
                 <span className="mt-2 flex size-6 shrink-0 items-center justify-center rounded-lg bg-paper text-[11px] font-semibold text-slate-500 ring-1 ring-line">{i + 1}</span>
                 <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_90px]">
@@ -153,7 +153,7 @@ function Committee({ m, onChanged, readOnly }: { m: SettingsMilestone; onChanged
               })}
               className={cn(
                 'rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition ring-inset',
-                on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-line hover:bg-paper',
+                on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-surface text-slate-600 ring-line hover:bg-paper',
               )}
               aria-pressed={on}
             >

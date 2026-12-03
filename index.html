@@ -1,10 +1,18 @@
 <!doctype html>
-<html lang="mn">
+<html lang="mn" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ДТЯУС — Дипломын төслийн явцын удирдлагын систем</title>
+    <script>
+      // Темийг React ачаалахаас өмнө тохируулна (анивчихгүй)
+      try {
+        var t = localStorage.getItem('dtpms.theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

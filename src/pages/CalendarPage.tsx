@@ -329,7 +329,7 @@ function inDays(key: string, today: string): string {
 function UpcomingCard({ events, today, loading, onOpen }: { events: CalEvent[]; today: string; loading: boolean; onOpen: (e: CalEvent) => void }) {
   return (
     <Card>
-      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h2 className="text-base font-bold text-heading">Удахгүй болох</h2>
       </div>
       {loading ? (
@@ -413,7 +413,7 @@ function MonthGrid({
                 'group relative min-h-[56px] cursor-pointer border-line p-1 transition-colors sm:min-h-[84px]',
                 i % 7 !== 6 && 'border-r',
                 i < 35 && 'border-b',
-                inMonth ? 'bg-white hover:bg-paper' : 'bg-paper/70 hover:bg-muted',
+                inMonth ? 'bg-surface hover:bg-paper' : 'bg-paper/70 hover:bg-muted',
                 isSel && 'bg-brand-50/60 ring-2 ring-brand-500 ring-inset hover:bg-brand-50/60',
               )}
             >
@@ -424,7 +424,7 @@ function MonthGrid({
                     ev.stopPropagation()
                     onAdd(k)
                   }}
-                  className="hidden size-6 items-center justify-center rounded-md text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white hover:text-brand-700 focus-visible:opacity-100 sm:inline-flex"
+                  className="hidden size-6 items-center justify-center rounded-md text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-surface hover:text-brand-700 focus-visible:opacity-100 sm:inline-flex"
                   aria-label={`Үйл явдал нэмэх: ${dayTitle(k)}`}
                   title="Үйл явдал нэмэх"
                 >
@@ -633,7 +633,7 @@ function EventDialog({ event: e, onClose, onEdit, onChanged }: { event: CalEvent
                 </>
               )}
               {e.link ? (
-                <Link to={e.link} onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+                <Link to={e.link} onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
                   Нээх
                   <ExternalLink className="size-4" />
                 </Link>

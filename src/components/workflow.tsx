@@ -63,7 +63,7 @@ export function AiReport({
   }
   const pct = check.overall_percent ?? 0
   return (
-    <div className="overflow-hidden rounded-2xl border border-ai-100 bg-white">
+    <div className="overflow-hidden rounded-2xl border border-ai-100 bg-surface">
       <div className="relative flex flex-wrap items-center gap-5 bg-gradient-to-br from-ai-50 via-white to-brand-50/60 px-5 py-5">
         <ScoreRing
           value={pct}
@@ -201,7 +201,7 @@ export function CommentThread({
                     {c.meta}
                   </div>
                   <div className={cn('mt-1 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-line', staff ? 'bg-brand-50/70 text-slate-800' : 'bg-paper text-slate-800 ring-1 ring-line')}>
-                    {c.page ? <span className="mr-1.5 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-100">х. {c.page}</span> : null}
+                    {c.page ? <span className="mr-1.5 rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-100">х. {c.page}</span> : null}
                     {c.body}
                   </div>
                 </div>
@@ -211,7 +211,7 @@ export function CommentThread({
         </ol>
       )}
       {onSend && (
-        <form onSubmit={submit} className="mt-4 rounded-2xl border border-line bg-white p-2 focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-100">
+        <form onSubmit={submit} className="mt-4 rounded-2xl border border-line bg-surface p-2 focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-100">
           <Textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -276,7 +276,7 @@ export function FileDropzone({ onFile, disabled, busy }: { onFile: (f: File) => 
         disabled && 'pointer-events-none opacity-60',
       )}
     >
-      <span className={cn('flex size-14 items-center justify-center rounded-2xl transition-colors', over ? 'bg-brand-600 text-white' : 'bg-white text-brand-600 shadow-card ring-1 ring-line')}>
+      <span className={cn('flex size-14 items-center justify-center rounded-2xl transition-colors', over ? 'bg-brand-600 text-white' : 'bg-surface text-brand-600 shadow-card ring-1 ring-line')}>
         {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <UploadCloud className="size-6" aria-hidden />}
       </span>
       <p className="mt-4 text-[15px] font-medium text-slate-900">{busy ? 'Илгээж байна…' : 'Файлаа энд чирж оруулна уу'}</p>
@@ -300,7 +300,7 @@ export function FileChip({ name, meta, onClick }: { name: string; meta?: ReactNo
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={cn('flex min-w-0 items-center gap-3 rounded-xl border border-line bg-white px-3 py-2.5 text-left', onClick && 'transition-shadow hover:shadow-lift')}
+      className={cn('flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-left', onClick && 'transition-shadow hover:shadow-lift')}
     >
       <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold', color)}>
         {ext === 'PDF' || ext === 'DOCX' || ext === 'PPTX' ? ext : <FileText className="size-4" />}

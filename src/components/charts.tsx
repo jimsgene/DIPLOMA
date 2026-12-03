@@ -8,7 +8,7 @@ export const SERIES = { brand: '#1c7ed6', accent: '#fd7e14', muted: '#ced4da', a
 function Tooltip({ x, y, children }: { x: number | string; y: number | string; children: ReactNode }) {
   return (
     <div
-      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-lg bg-navy-900 px-2.5 py-1.5 text-[11.5px] leading-snug whitespace-nowrap text-white shadow-lift"
+      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-lg bg-navy-900 px-2.5 py-1.5 text-[11.5px] leading-snug whitespace-nowrap text-surface shadow-lift"
       style={{ left: x, top: y, marginTop: -8 }}
       role="tooltip"
     >
@@ -106,8 +106,8 @@ export function ScatterChart({ points, size = 260 }: { points: { x: number; y: n
       <svg viewBox={`0 0 ${size} ${size}`} className="w-full overflow-visible" role="img" aria-label="AI нийцэл ба багшийн онооны харьцаа">
         {[0, 25, 50, 75, 100].map((t) => (
           <g key={t}>
-            <line x1={pad} x2={pad + inner} y1={sy(t)} y2={sy(t)} stroke="#10172e" strokeOpacity={0.07} />
-            <line y1={10} y2={10 + inner} x1={sx(t)} x2={sx(t)} stroke="#10172e" strokeOpacity={0.07} />
+            <line x1={pad} x2={pad + inner} y1={sy(t)} y2={sy(t)} stroke="currentColor" strokeOpacity={0.07} />
+            <line y1={10} y2={10 + inner} x1={sx(t)} x2={sx(t)} stroke="currentColor" strokeOpacity={0.07} />
             <text x={pad - 6} y={sy(t) + 3} textAnchor="end" fontSize={10} fill="#94a3b8">
               {t}
             </text>
@@ -116,7 +116,7 @@ export function ScatterChart({ points, size = 260 }: { points: { x: number; y: n
             </text>
           </g>
         ))}
-        <line x1={sx(0)} y1={sy(0)} x2={sx(100)} y2={sy(100)} stroke="#10172e" strokeOpacity={0.18} />
+        <line x1={sx(0)} y1={sy(0)} x2={sx(100)} y2={sy(100)} stroke="currentColor" strokeOpacity={0.18} />
         {points.map((p, i) => (
           <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className="cursor-default">
             <circle cx={sx(p.x)} cy={sy(p.y)} r={12} fill="transparent" />

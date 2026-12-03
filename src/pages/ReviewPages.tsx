@@ -142,7 +142,7 @@ export function ReviewFormPage() {
         description={`${project.data?.members.map((m) => m.full_name).join(', ') ?? ''} · удирдагч ${project.data?.advisor_name ?? '—'}`}
         actions={
           pre && (
-            <Link to={`/work/${projectId}/${pre.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-medium text-slate-800 ring-1 ring-line ring-inset hover:bg-paper">
+            <Link to={`/work/${projectId}/${pre.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-surface px-4 text-sm font-medium text-slate-800 ring-1 ring-line ring-inset hover:bg-paper">
               <FileText className="size-4" /> Дипломын материал
             </Link>
           )

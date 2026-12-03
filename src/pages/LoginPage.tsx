@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, GraduationCap } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
+import { BrandMark } from '@/components/AppLayout'
 import { cn } from '@/lib/utils'
 import { useAuth, type MicrosoftOtp } from '@/auth/AuthProvider'
 import { Button, Field, Input, Notice } from '@/components/ui'
@@ -53,11 +54,9 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-4 py-10">
       <main className="w-full max-w-[400px] animate-rise">
-        <section className="rounded-b-[5px] border-t-[5px] border-t-brand-600 bg-white px-6 pt-8 pb-6 shadow-card sm:px-8">
+        <section className="panel px-6 pt-8 pb-6 sm:px-8">
           <div className="flex flex-col items-center text-center">
-            <span className="flex size-14 items-center justify-center rounded-xl bg-brand-600 text-white" aria-hidden>
-              <GraduationCap className="size-7" />
-            </span>
+            <BrandMark size="lg" />
             <h1 className="mt-4 text-[22px] leading-tight font-bold text-heading">{title}</h1>
             {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
@@ -70,7 +69,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
   )
 }
 
-const authInput = 'h-11 border-transparent bg-muted text-[15px] focus:bg-white'
+const authInput = 'h-11 border-transparent bg-muted text-[15px] focus:bg-surface'
 
 function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
   const [show, setShow] = useState(false)

@@ -64,7 +64,7 @@ const splitCourse = (c: string) => {
 // ------------------------------------------------------------------ жижиг бүрэлдэхүүн
 function Section({ n, title, description, done, children }: { n: number; title: string; description?: string; done: boolean; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-5 sm:p-6" aria-labelledby={`sa-${n}`}>
+    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-labelledby={`sa-${n}`}>
       <div className="flex items-start gap-3.5">
         <span
           className={cn(
@@ -76,7 +76,7 @@ function Section({ n, title, description, done, children }: { n: number; title: 
           {done ? <CheckCircle2 className="size-4" /> : n}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={`sa-${n}`} className="text-base font-bold text-black">
+          <h2 id={`sa-${n}`} className="text-base font-bold text-navy-950">
             {title}
           </h2>
           {description && <p className="mt-0.5 text-[13px] text-slate-500">{description}</p>}
@@ -111,7 +111,7 @@ function Choice({ checked, onClick, title, detail }: { checked: boolean; onClick
       onClick={onClick}
       className={cn(
         'flex w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
-        checked ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600' : 'border-line bg-white hover:border-control hover:bg-paper',
+        checked ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600' : 'border-line bg-surface hover:border-control hover:bg-paper',
       )}
     >
       <span className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border', checked ? 'border-brand-600' : 'border-control')} aria-hidden>
@@ -224,14 +224,14 @@ export function WelcomePage() {
 
   return (
     <div className="min-h-screen bg-paper">
-      <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-[60px] max-w-[820px] items-center gap-2.5 px-4 sm:px-6">
           <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-white" aria-hidden>
             <GraduationCap className="size-5" />
           </span>
-          <span className="flex-1 text-base font-bold text-black">Дипломын явц</span>
+          <span className="flex-1 text-base font-bold text-navy-950">Дипломын явц</span>
           {editing ? (
-            <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-black">
+            <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-navy-950">
               <ArrowLeft className="size-4" aria-hidden /> Нүүр хуудас
             </Link>
           ) : (
@@ -249,7 +249,7 @@ export function WelcomePage() {
       </header>
 
       <main className="mx-auto max-w-[820px] px-4 py-8 sm:px-6">
-        <h1 className="text-[26px] leading-tight font-bold text-black sm:text-[30px]">{editing ? 'Хариултаа шинэчлэх' : `Тавтай морил, ${firstName}!`}</h1>
+        <h1 className="text-[26px] leading-tight font-bold text-navy-950 sm:text-[30px]">{editing ? 'Хариултаа шинэчлэх' : `Тавтай морил, ${firstName}!`}</h1>
 
         <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
           <Section n={1} title="Суралцалтын үзүүлэлт" done={steps.study}>
@@ -397,12 +397,12 @@ export function SelfAssessmentsPanel({ search }: { search: string }) {
       <div className="grid gap-3 sm:grid-cols-3">
         {(
           [
-            ['Бөглөсөн', data.assessments.length, 'text-black'],
-            ['Анхаарах зүйлтэй', flagged, flagged ? 'text-accent-600' : 'text-black'],
-            ['Хараахан бөглөөгүй', data.missing.length, 'text-black'],
+            ['Бөглөсөн', data.assessments.length, 'text-navy-950'],
+            ['Анхаарах зүйлтэй', flagged, flagged ? 'text-accent-600' : 'text-navy-950'],
+            ['Хараахан бөглөөгүй', data.missing.length, 'text-navy-950'],
           ] as const
         ).map(([label, n, cls]) => (
-          <div key={label} className="rounded-xl border border-line bg-white px-4 py-3">
+          <div key={label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <p className="text-xs text-slate-500">{label}</p>
             <p className={cn('mt-0.5 text-2xl font-bold tabular', cls)}>{n}</p>
           </div>
