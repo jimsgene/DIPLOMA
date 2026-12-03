@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { KeyRound, Save } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ClipboardCheck, KeyRound, Save } from 'lucide-react'
 import { useAuth, useProfile } from '@/auth/AuthProvider'
 import { Button, Card, CardBody, CardHeader, Field, InfoRow, Input, PageHeader } from '@/components/ui'
 import { useToast } from '@/components/toast'
@@ -88,7 +89,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Миний профайл" description="Хувийн мэдээллээ шинэчилнэ үү. Эрхийн түвшинг зөвхөн нарийн бичиг, эрхлэгч өөрчилнө." />
+      <PageHeader title="Миний профайл" />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card>
@@ -124,6 +125,14 @@ export function ProfilePage() {
               {profile.organization && <InfoRow label="Байгууллага">{profile.organization}</InfoRow>}
               <InfoRow label="Бүртгэсэн огноо">{formatDate(profile.created_at)}</InfoRow>
             </dl>
+            {profile.role === 'student' && (
+              <Link
+                to="/welcome"
+                className="mt-4 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
+              >
+                <ClipboardCheck className="size-4" aria-hidden /> Өөрийн үнэлгээгээ шинэчлэх
+              </Link>
+            )}
           </CardBody>
         </Card>
       </div>

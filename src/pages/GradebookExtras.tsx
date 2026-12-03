@@ -1,7 +1,7 @@
 // Дүнгийн нэгтгэлийн нэмэлт хэсгүүд: шалгуур тус бүрийн хүснэгт (Excel-ийн хуудас шиг) ба статистикийн самбар
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, BarChart3, ClipboardCheck, RotateCcw, Sparkles } from 'lucide-react'
+import { BadgeCheck, BarChart3, ClipboardCheck, RotateCcw } from 'lucide-react'
 import { ColumnChart, HBarChart, Legend, ScatterChart, SERIES, StackedBar } from '@/components/charts'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, ErrorState, Field, LoadingState, Select, Table, Td, Textarea, Th } from '@/components/ui'
 import { useProfile } from '@/auth/AuthProvider'
@@ -233,7 +233,7 @@ export function StatsDashboard() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader eyebrow="Үе шат" title="Дундаж оноо (дээд онооны хувиар)" description="Бар дээр хулганаа аваачвал хамгийн бага, их оноо харагдана." />
+          <CardHeader title="Дундаж оноо (дээд онооны хувиар)" />
           <CardBody>
             <HBarChart
               max={100}
@@ -255,14 +255,14 @@ export function StatsDashboard() {
         <Card>
           {finalGraded > 0 ? (
             <>
-              <CardHeader eyebrow="Тархалт" title="Үсгэн дүн" description={`Бүх үе шат бүрэн дүгнэгдсэн ${finalGraded} оюутны эцсийн дүн, тэнхимийн ${scale.length} шатлалаар.`} />
+              <CardHeader title="Үсгэн дүн" description={`Бүх үе шат бүрэн дүгнэгдсэн ${finalGraded} оюутны эцсийн дүн, тэнхимийн ${scale.length} шатлалаар.`} />
               <CardBody>
                 <ColumnChart rows={letterRows} />
               </CardBody>
             </>
           ) : (
             <>
-              <CardHeader eyebrow="Тархалт" title="Гүйцэтгэлийн үнэлгээ" description="Эцсийн дүн гараагүй тул одоогоор дүгнэгдсэн үе шатуудын онооны хувиар (A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60)." />
+              <CardHeader title="Гүйцэтгэлийн үнэлгээ" description="Эцсийн дүн гараагүй тул одоогоор дүгнэгдсэн үе шатуудын онооны хувиар (A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60)." />
               <CardBody>
                 <ColumnChart rows={dist} />
               </CardBody>
@@ -273,7 +273,7 @@ export function StatsDashboard() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader eyebrow="Илгээлт" title="Үзлэг бүрийн материал" />
+          <CardHeader title="Үзлэг бүрийн материал" />
           <CardBody className="space-y-4">
             <Legend
               items={[
@@ -304,11 +304,6 @@ export function StatsDashboard() {
         </Card>
         <Card>
           <CardHeader
-            eyebrow={
-              <span className="inline-flex items-center gap-1 text-ai-600">
-                <Sparkles className="size-3" /> AI ба багш
-              </span>
-            }
             title="AI нийцэл ба багшийн оноо"
             description="Цэг бүр нэг төслийн нэг үзлэг. Диагональ шугамаас дээш бол багш AI-аас өндөр үнэлсэн."
           />
@@ -330,7 +325,7 @@ export function StatsDashboard() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader eyebrow="Үнэлэгч" title="Багш бүрийн өгсөн дундаж хувь" description="Үнэлгээний жигд байдлыг харьцуулна." />
+          <CardHeader title="Багш бүрийн өгсөн дундаж хувь" />
           <CardBody>
             <HBarChart
               max={100}
@@ -344,7 +339,7 @@ export function StatsDashboard() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader eyebrow="Хүснэгт" title="Төсөл бүрийн явц" />
+          <CardHeader title="Төсөл бүрийн явц" />
           <Table>
             <thead>
               <tr>

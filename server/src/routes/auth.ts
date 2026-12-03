@@ -3,9 +3,9 @@ import { Router } from 'express'
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import type { Config } from '../config.ts'
-import { ANONYMOUS, type Database, type Role } from '../db/index.ts'
+import { ANONYMOUS, type Database, type Queryable, type Role } from '../db/index.ts'
 import { HttpError } from '../lib/errors.ts'
-import { enqueueEmail } from '../lib/access.ts'
+import { enqueueEmail, managerIds, notify } from '../lib/access.ts'
 import type { LoginLimiter } from '../auth/loginLimiter.ts'
 import { asUser, requireAuth } from '../auth/middleware.ts'
 import { checkPassword, DUMMY_HASH, hashPassword, signToken } from '../auth/tokens.ts'
@@ -14,7 +14,27 @@ import { changePasswordSchema, email as emailSchema, loginSchema, password as pa
 // Төгсөлтийн нарийн бичгээр томилогдсон багшийн ажиллах эрх
 export const ME_COLUMNS = `${USER_COLUMNS},
   (select case when users.role = 'advisor' then 'secretary' else users.role::text end
-     from academic_years y where y.is_active and y.secretary_id = users.id) as acting_role`
+     from academic_years y where y.is_active and y.secretary_id = users.id) as acting_role,
+  (users.role = 'student' and exists (
+     select 1 from academic_years y where y.is_active
+        and not exists (select 1 from self_assessments s where s.academic_year_id = y.id and s.student_id = users.id)
+  )) as needs_self_assessment`
+
+/** Оюутны өөрийн бүртгэл нээлттэй эсэх: домэйн тохируулсан, идэвхтэй жилд төгсөгчийн бүртгэл нээлттэй */
+export async function signupOpen(q: Queryable, config: Config): Promise<boolean> {
+  if (config.signupDomains.length === 0) return false
+  const { rows } = await q.query<{ ok: boolean }>(`select registration_open as ok from academic_years where is_active limit 1`)
+  return Boolean(rows[0]?.ok)
+}
+
+// Сургуулийн имэйлийн @-ийн өмнөх хэсэг нь оюутны код (жишээ: b23fa0101@… → B23FA0101)
+export const STUDENT_CODE_RE = /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{6,12}$/
+
+const signupSchema = z.object({
+  full_name: z.string({ error: 'Овог, нэрээ оруулна уу.' }).trim().min(4, { error: 'Овог, нэрээ бүтэн бичнэ үү.' }).max(120),
+  email: emailSchema,
+  password: passwordSchema,
+})
 
 export function authRouter(db: Database, config: Config, limiter: LoginLimiter): Router {
   const r = Router()
@@ -42,6 +62,50 @@ export function authRouter(db: Database, config: Config, limiter: LoginLimiter):
     await limiter.reset(email)
     const user = await db.tx(ANONYMOUS, (q) => q.query(`select ${ME_COLUMNS} from users where id = $1`, [u.id]))
     res.json({ token: signToken(config.jwtSecret, config.jwtExpiresIn, u.id, u.role), user: user.rows[0] })
+  })
+
+  // Оюутан өөрөө бүртгүүлнэ. Зөвхөн сургуулийн имэйлээр; оюутны кодыг имэйлээс авна. Багшийн эрхийг нарийн бичиг олгоно.
+  r.post('/signup', async (req, res) => {
+    const v = signupSchema.parse(req.body)
+    const [local, domain] = v.email.split('@')
+    if (!config.signupDomains.includes(domain ?? '')) {
+      throw new HttpError(400, 'validation', 'Оруулсан мэдээллээ шалгана уу.', {
+        email: `Сургуулийн имэйлээрээ бүртгүүлнэ үү (@${config.signupDomains[0] ?? '…'}).`,
+      })
+    }
+    const code = local.toUpperCase()
+    if (!STUDENT_CODE_RE.test(code)) {
+      throw new HttpError(400, 'validation', 'Оруулсан мэдээллээ шалгана уу.', {
+        email: 'Оюутны кодтой имэйлээ оруулна уу (жишээ нь b23fa0101@…).',
+      })
+    }
+    const hash = await hashPassword(v.password, config.bcryptCost)
+    const id = await db.tx(ANONYMOUS, async (q) => {
+      if (!(await signupOpen(q, config))) throw new HttpError(403, 'signup_closed', 'Оюутны бүртгэл одоогоор хаалттай байна. Тэнхимийн нарийн бичигт хандана уу.')
+      const taken = await q.query<{ email: boolean }>(
+        `select lower(email) = $1 as email from users where lower(email) = $1 or upper(student_code) = $2`,
+        [v.email, code],
+      )
+      if (taken.rows[0]) {
+        throw new HttpError(409, 'exists', 'Энэ оюутан системд бүртгэлтэй байна.', {
+          email: taken.rows[0].email ? 'Энэ имэйлээр бүртгэл үүссэн байна. Нэвтэрнэ үү.' : `${code} кодтой оюутан бүртгэлтэй байна. Нарийн бичигт хандана уу.`,
+        })
+      }
+      const { rows } = await q.query<{ id: number }>(
+        `insert into users (email, password_hash, full_name, role, student_code, self_registered)
+         values ($1, $2, $3, 'student', $4, true) returning id`,
+        [v.email, hash, v.full_name, code],
+      )
+      await notify(q, await managerIds(q), {
+        kind: 'signup',
+        title: `${v.full_name} (${code}) системд бүртгүүллээ`,
+        body: 'Оюутан нэвтрэх хуудаснаас өөрөө бүртгүүлсэн. Өөрийн үнэлгээний хариултыг «Төгсөгчдийн бүртгэл» хуудаснаас харна уу.',
+        link: '/registrations',
+      })
+      return rows[0].id
+    })
+    const user = await db.tx(ANONYMOUS, (q) => q.query(`select ${ME_COLUMNS} from users where id = $1`, [id]))
+    res.status(201).json({ token: signToken(config.jwtSecret, config.jwtExpiresIn, id, 'student'), user: user.rows[0] })
   })
 
   r.get('/me', auth, async (req, res) => {

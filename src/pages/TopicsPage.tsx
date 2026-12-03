@@ -439,13 +439,7 @@ export function TopicsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Сэдвийн сан"
         title={staff ? 'Сэдэв боловсруулах, хэлэлцэх' : 'Дипломын сэдэв сонгох'}
-        description={
-          staff
-            ? 'Багш нар сэдвээ санал болгож, хоорондоо хэлэлцэнэ. Тэнхим нийтэлсэн сэдвийг оюутнууд сонгоно.'
-            : 'Багш нарын санал болгосон сэдвээс сонгоно уу. Өөрийн сэдвээр хийх бол «Миний диплом» хэсгээс санал болгоно.'
-        }
         actions={
           staff && me.role !== 'reviewer' ? (
             <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
@@ -721,7 +715,7 @@ export function TopicDetailPage() {
         {staff && (
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <Card>
-              <CardHeader eyebrow="Багш нарын хэлэлцүүлэг" title={`Сэтгэгдэл (${data.comments.length})`} description="Зөвхөн багш, тэнхимд харагдана." />
+              <CardHeader title={`Сэтгэгдэл (${data.comments.length})`} description="Зөвхөн багш, тэнхимд харагдана." />
               <CardBody>
                 <CommentThread
                   items={data.comments}

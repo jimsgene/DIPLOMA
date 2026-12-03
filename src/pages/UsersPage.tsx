@@ -204,7 +204,6 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Хэрэглэгчид"
-        description="Оюутан, багш, шүүмжлэгчийн бүртгэл ба эрхийн түвшин"
         actions={
           <Button icon={<UserPlus className="size-4" />} onClick={() => setCreateOpen(true)}>
             Хэрэглэгч нэмэх

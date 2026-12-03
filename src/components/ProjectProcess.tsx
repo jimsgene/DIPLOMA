@@ -63,7 +63,6 @@ export function PlanCard({ project, onChanged }: { project: Project; onChanged?:
   return (
     <Card>
       <CardHeader
-        eyebrow="Ажлын төлөвлөгөө"
         title="Дипломын ажлын хуваарь"
         description="Оюутан оруулж, удирдагч багш батална."
         actions={plan && <Badge tone={PLAN_STATUS[plan.status].tone} dot>{PLAN_STATUS[plan.status].label}</Badge>}
@@ -151,7 +150,7 @@ export function ReferenceCard({ project, onChanged }: { project: Project; onChan
   }
   return (
     <Card>
-      <CardHeader eyebrow="Удирдагчийн тодорхойлолт" title="Оюутны ажлын тодорхойлолт" description={project.advisor_reference_at ? `Шинэчилсэн ${timeAgo(project.advisor_reference_at)}` : 'Хамгаалалтын өмнө удирдагч бичнэ.'} />
+      <CardHeader title="Оюутны ажлын тодорхойлолт" description={project.advisor_reference_at ? `Шинэчилсэн ${timeAgo(project.advisor_reference_at)}` : 'Хамгаалалтын өмнө удирдагч бичнэ.'} />
       <CardBody className="space-y-3">
         {canEdit ? (
           <>
@@ -188,7 +187,7 @@ export function ClosingCard({ project, onChanged }: { project: Project; onChange
   }
   return (
     <Card>
-      <CardHeader eyebrow="Хамгаалалт" title="Урьдчилсан хамгаалалт ба хавтас хувь" />
+      <CardHeader title="Урьдчилсан хамгаалалт ба хавтас хувь" />
       <CardBody className="space-y-4 text-[13.5px]">
         <div className="flex items-center justify-between gap-3">
           <span className="text-slate-600">Урьдчилсан хамгаалалт</span>
@@ -227,7 +226,7 @@ export function MyScheduleCard() {
   const slots = (data ?? []).filter((x) => x.slot?.starts_at)
   return (
     <Card>
-      <CardHeader eyebrow="Хуваарь" title="Миний цагууд" />
+      <CardHeader title="Миний цагууд" />
       <CardBody>
         {slots.length === 0 ? (
           <p className="text-sm text-slate-500">Нарийн бичиг хуваарь гаргахад үзлэг, хамгаалалтын цаг тань энд гарна.</p>
@@ -276,7 +275,6 @@ export function ReadinessCard({ project }: { project: Project }) {
   return (
     <Card>
       <CardHeader
-        eyebrow="Жинхэнэ хамгаалалт"
         title="Бэлтгэлийн жагсаалт"
         actions={<Badge tone={data.ready ? 'green' : 'amber'}>{data.ready ? 'Бэлэн' : `${items.filter((i) => i.ok).length}/${items.length}`}</Badge>}
       />

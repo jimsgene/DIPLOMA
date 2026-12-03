@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   Bell,
   BookOpenCheck,
+  CalendarDays,
   CalendarRange,
   ClipboardList,
   ListChecks,
@@ -46,6 +47,7 @@ const I = {
   dashboard: { to: '/', label: 'Нүүр', icon: LayoutDashboard, end: true },
   tasks: { to: '/tasks', label: 'Ажлын самбар', icon: ListChecks },
   channel: { to: '/channel', label: 'Үндсэн суваг', icon: MessagesSquare },
+  calendar: { to: '/calendar', label: 'Хуанли', icon: CalendarDays },
   teachers: { to: '/teachers', label: 'Багш нар', icon: Contact },
   schedule: { to: '/schedule', label: 'Хуваарь, протокол', icon: CalendarClockIcon },
   registration: { to: '/registration', label: 'Төгсөгчийн бүртгэл', icon: FileSignature },
@@ -61,20 +63,20 @@ const I = {
 } satisfies Record<string, NavItem>
 
 const NAV: Record<AppRole, NavGroup[]> = {
-  student: [{ items: [I.dashboard, I.channel, I.registration, I.topics, I.teachers, I.myThesis, I.assignments] }],
+  student: [{ items: [I.dashboard, I.calendar, I.channel, I.registration, I.topics, I.teachers, I.myThesis, I.assignments] }],
   advisor: [
-    { items: [I.dashboard, I.channel] },
+    { items: [I.dashboard, I.calendar, I.channel] },
     { title: 'Ажил', items: [I.assignments, I.projects, I.topics, I.schedule, I.gradebook] },
     { title: 'Бусад', items: [I.registrations, I.reviews, I.teachers] },
   ],
-  reviewer: [{ items: [I.dashboard, I.channel, I.reviews, I.assignments] }],
+  reviewer: [{ items: [I.dashboard, I.calendar, I.channel, I.reviews, I.assignments] }],
   head: [
-    { items: [I.dashboard, I.tasks, I.channel] },
+    { items: [I.dashboard, I.calendar, I.tasks, I.channel] },
     { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
   secretary: [
-    { items: [I.dashboard, I.tasks, I.channel] },
+    { items: [I.dashboard, I.calendar, I.tasks, I.channel] },
     { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],

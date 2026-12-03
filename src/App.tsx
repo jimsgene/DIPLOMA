@@ -6,7 +6,8 @@ import { ToastProvider } from '@/components/toast'
 import { Card, EmptyState } from '@/components/ui'
 import { MANAGER_ROLES, STAFF_ROLES, TEACHER_ROLES } from '@/lib/labels'
 import { MetaProvider } from '@/lib/meta'
-import { LoginPage } from '@/pages/LoginPage'
+import { LoginPage, SignupPage } from '@/pages/LoginPage'
+import { WelcomePage } from '@/pages/SelfAssessmentPage'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/PasswordResetPages'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -23,6 +24,7 @@ import { ChannelPage } from '@/pages/ChannelPage'
 import { TeachersPage } from '@/pages/TeachersPage'
 import { SchedulePage } from '@/pages/SchedulePage'
 import { TasksPage } from '@/pages/TasksPage'
+import { CalendarPage } from '@/pages/CalendarPage'
 
 function NotFoundPage() {
   return (
@@ -47,9 +49,13 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
             <Route path="/forgot" element={<ForgotPasswordPage />} />
             <Route path="/reset" element={<ResetPasswordPage />} />
             <Route element={<RequireAuth />}>
+              <Route element={<RequireRole roles={['student']} />}>
+                <Route path="/welcome" element={<WelcomePage />} />
+              </Route>
               <Route
                 element={
                   <MetaProvider>
@@ -60,6 +66,7 @@ export default function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="channel" element={<ChannelPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
                 <Route path="teachers" element={<TeachersPage />} />
                 <Route path="topics" element={<TopicsPage />} />
                 <Route path="topics/:id" element={<TopicDetailPage />} />

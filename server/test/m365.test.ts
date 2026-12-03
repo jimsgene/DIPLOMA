@@ -89,9 +89,9 @@ after(async () => {
 
 describe('Microsoft 365-аар нэвтрэх', () => {
   test('идэвхтэй эсэх', async () => {
-    assert.deepEqual((await request(app).get('/api/auth/providers')).body, { microsoft: true, password_reset: false })
+    assert.deepEqual((await request(app).get('/api/auth/providers')).body, { microsoft: true, password_reset: false, signup: false, signup_domains: [] })
     const off = createApp({ db, config: loadConfig({ JWT_SECRET: 'test-secret-0123456789-abcdefghijklmnop' }) })
-    assert.deepEqual((await request(off).get('/api/auth/providers')).body, { microsoft: false, password_reset: false })
+    assert.deepEqual((await request(off).get('/api/auth/providers')).body, { microsoft: false, password_reset: false, signup: false, signup_domains: [] })
     const r = await request(off).get('/api/auth/microsoft/start')
     assert.equal(r.status, 302)
     assert.match(r.headers.location, /#ms_error=disabled$/)
@@ -125,6 +125,24 @@ describe('Microsoft 365-аар нэвтрэх', () => {
     assert.match(await msLogin(ident('gone@ufe.edu.mn')), /#ms_error=inactive$/)
     // Өөр Microsoft бүртгэл аль хэдийн холбогдсон имэйлийг авах гэвэл
     assert.match(await msLogin(ident('b23fa0001@ufe.edu.mn', 'oid-other')), /#ms_error=mismatch$/)
+  })
+
+  test('оюутны имэйлээр анх орвол бүртгэл нээлттэй үед оюутнаар бүртгэнэ', async () => {
+    // Идэвхтэй жил байхгүй (бүртгэл хаалттай) бол бүртгэхгүй
+    assert.match(await msLogin(ident('b23fa0777@ufe.edu.mn')), /#ms_error=not_registered$/)
+    await db.tx({ userId: null, role: 'secretary' }, (q) =>
+      q.query(`insert into academic_years (name, semester, start_date, end_date, is_active) values ('2026-2027',1,'2026-09-01','2027-01-31',true)`),
+    )
+    const loc = await msLogin({ ...ident('b23fa0777@ufe.edu.mn'), name: 'Шинэ Оюутан' })
+    assert.match(loc, /#ms=/)
+    const ex = await request(app).post('/api/auth/microsoft/exchange').send({ code: loc.split('#ms=')[1] })
+    assert.equal(ex.status, 200, JSON.stringify(ex.body))
+    assert.equal(ex.body.user.role, 'student')
+    assert.equal(ex.body.user.student_code, 'B23FA0777')
+    assert.equal(ex.body.user.full_name, 'Шинэ Оюутан')
+    assert.equal(ex.body.user.needs_self_assessment, true)
+    // Кодгүй (багшийн маягийн) имэйлийг оюутнаар бүртгэхгүй
+    assert.match(await msLogin(ident('new.teacher@ufe.edu.mn')), /#ms_error=not_registered$/)
   })
 
   test('state буруу, хэрэглэгч татгалзсан, Microsoft алдаа', async () => {

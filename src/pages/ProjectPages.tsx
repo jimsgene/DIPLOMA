@@ -188,7 +188,7 @@ function ProposeOwnTopic({ onDone }: { onDone: () => void }) {
   }
   return (
     <Card>
-      <CardHeader eyebrow="Өөрийн сэдэв" title="Сэдвээ санал болгох" description="Дадлага хийсэн байгууллагын асуудлаар сэдэв дэвшүүлж болно. Тэнхим батлаад удирдагч ононо." />
+      <CardHeader title="Сэдвээ санал болгох" />
       <CardBody>
         <TopicFormFields value={value} onChange={setValue} errors={errors} />
         <Field label="Хамтрагч оюутнуудын код" hint="Хөгжүүлэлтийн төрөлд 3 хүртэл оюутан. Таслалаар тусгаарлана." className="mt-4">
@@ -271,7 +271,7 @@ export function MyThesisPage() {
   if (!mine.data) {
     return (
       <>
-        <PageHeader eyebrow="Миний диплом" title="Дипломын сэдвээ тодорхойлъё" description="Багш нарын санал болгосон сэдвээс сонгох эсвэл өөрийн сэдвийг санал болгоно уу." />
+        <PageHeader title="Дипломын сэдвээ тодорхойлъё" />
         {!reg.data && (
           <div className="mb-6">
             <Notice tone="amber" title="Төгсөгчийн бүртгэлээ эхлээд бөглөнө үү">
@@ -316,7 +316,7 @@ export function MyThesisPage() {
   const p = mine.data
   return (
     <>
-      <PageHeader eyebrow="Миний диплом" title="Дипломын ажлын явц" />
+      <PageHeader title="Дипломын ажлын явц" />
       {p.status === 'revision_requested' && (
         <div className="mb-6">
           <Notice tone="red" title="Тэнхим сэдэвт засвар хүслээ">
@@ -353,7 +353,6 @@ export function MyThesisPage() {
           {p.pre_defense_result === 'passed' && <ReadinessCard project={p} />}
           <Card>
             <CardHeader
-              eyebrow="Үнэлгээ"
               title="Үе шатны оноо"
               actions={
                 <Link to="/assignments" className="text-[13px] font-medium text-brand-600 hover:underline">
@@ -385,7 +384,7 @@ export function ProjectsPage() {
   const count = (s: ProjectStatus) => (data ?? []).filter((p) => p.status === s).length
   return (
     <>
-      <PageHeader eyebrow="Төслүүд" title="Дипломын төслүүд" description="Оюутны сэдвийн хүсэлтийг батлах, удирдагч болон шүүмжлэгч оноох, явцыг хянах." />
+      <PageHeader title="Дипломын төслүүд" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs
           value={tab}
@@ -485,7 +484,7 @@ function DecisionPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) 
   }
   return (
     <Card className="border-accent-100">
-      <CardHeader eyebrow="Шийдвэр" title="Сэдвийн хүсэлтийг шийдвэрлэх" />
+      <CardHeader title="Сэдвийн хүсэлтийг шийдвэрлэх" />
       <CardBody className="space-y-4">
         <div className="grid grid-cols-3 gap-2">
           {(
@@ -574,7 +573,7 @@ function AssignPanel({ d, onDone }: { d: ProjectDetail; onDone: () => void }) {
   }
   return (
     <Card>
-      <CardHeader eyebrow="Хуваарилалт" title="Удирдагч, шүүмжлэгч" />
+      <CardHeader title="Удирдагч, шүүмжлэгч" />
       <CardBody className="space-y-5">
         <div className="space-y-2">
           <Field label="Удирдагч багш">
@@ -659,13 +658,13 @@ export function ProjectDetailPage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-6">
             <Card>
-              <CardHeader eyebrow="Үнэлгээ" title="Үе шатны оноо ба илгээмж" />
+              <CardHeader title="Үе шатны оноо ба илгээмж" />
               <MilestoneTable project={p} rows={data.milestones} />
             </Card>
             {p.status === 'approved' && <PlanCard project={p} onChanged={() => void reload()} />}
             {p.status === 'approved' && me.role !== 'student' && <ReferenceCard project={p} onChanged={() => void reload()} />}
             <Card>
-              <CardHeader eyebrow="Сэдэв" title="Сэдвийн агуулга" />
+              <CardHeader title="Сэдвийн агуулга" />
               <CardBody className="space-y-4">
                 {(
                   [
@@ -694,7 +693,7 @@ export function ProjectDetailPage() {
             {manager && p.status === 'approved' && <ClosingCard project={p} onChanged={() => void reload()} />}
             {p.pre_defense_result === 'passed' && <ReadinessCard project={p} />}
             <Card>
-              <CardHeader eyebrow="Түүх" title="Шийдвэрийн түүх" />
+              <CardHeader title="Шийдвэрийн түүх" />
               <CardBody>
                 {data.decisions.length === 0 ? (
                   <p className="text-sm text-slate-500">Шийдвэр гараагүй.</p>

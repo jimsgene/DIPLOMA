@@ -39,7 +39,7 @@ export function ReviewsPage() {
   const { data, loading, error, reload } = useAsync(() => api<{ reviews: ReviewRow[] }>('/reviews').then((r) => r.reviews), [])
   return (
     <>
-      <PageHeader eyebrow="Шүүмж" title="Дипломын ажлын шүүмж" description="Хуваарилагдсан дипломын ажлыг уншиж, ач холбогдол, дүн шинжилгээ, сул тал, дүгнэлт болон үнэлгээгээ оруулна." />
+      <PageHeader title="Дипломын ажлын шүүмж" />
       <Card>
         {loading && !data ? (
           <LoadingState />
@@ -138,7 +138,6 @@ export function ReviewFormPage() {
         <ArrowLeft className="size-4" /> Шүүмжүүд
       </Link>
       <PageHeader
-        eyebrow="Шүүмж"
         title={project.data?.title ?? ''}
         description={`${project.data?.members.map((m) => m.full_name).join(', ') ?? ''} · удирдагч ${project.data?.advisor_name ?? '—'}`}
         actions={
@@ -161,7 +160,7 @@ export function ReviewFormPage() {
         </Card>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Card>
-            <CardHeader eyebrow="Үнэлгээ" title="Шүүмжлэгчийн оноо" />
+            <CardHeader title="Шүүмжлэгчийн оноо" />
             <CardBody className="space-y-4">
               <Field label="Хувь (0–100)" hint="Шүүмжийн оноо = хувь × шүүмжийн дээд оноо">
                 {(id) => (

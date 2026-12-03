@@ -34,6 +34,8 @@ export interface Config {
   mail: { provider: 'graph' | 'log' | 'none'; from: string }
   /** Файл: local — сервер дээрх хавтас, azure — Azure Blob Storage */
   storage: { provider: 'local' | 'azure'; azureConnectionString: string; azureContainer: string }
+  /** Оюутан өөрөө бүртгүүлэхэд зөвшөөрөх сургуулийн имэйлийн домэйн. Хоосон бол өөрийн бүртгэл хаалттай. */
+  signupDomains: string[]
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -78,5 +80,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       azureConnectionString: env.AZURE_STORAGE_CONNECTION_STRING ?? '',
       azureContainer: env.AZURE_STORAGE_CONTAINER ?? 'dtpms',
     },
+    signupDomains: (env.SIGNUP_DOMAINS ?? 'ufenu.edu.mn,ufe.edu.mn')
+      .split(',')
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean),
   }
 }

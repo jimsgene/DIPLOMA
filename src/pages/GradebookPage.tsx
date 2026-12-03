@@ -176,9 +176,7 @@ export function GradebookPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Дүнгийн нэгтгэл"
         title={`${data.year.name} оны дүн`}
-        description="Багш нарын системд оруулсан үнэлгээ автоматаар нэгтгэгдэнэ: үзлэг бүрт үнэлэгчдийн хувийн дундажийг дээд оноонд шилжүүлнэ, шүүмж = хувь × дээд оноо."
         actions={
           <>
             <Button variant="secondary" icon={<Download className="size-4" />} onClick={exportCsv}>

@@ -14,6 +14,7 @@ interface AuthContextValue {
   loadError: string | null
   signIn: (email: string, password: string) => Promise<void>
   signInWithMicrosoft: (code: string) => Promise<void>
+  signUp: (v: { full_name: string; email: string; password: string }) => Promise<void>
   signOut: () => void
   refreshProfile: () => Promise<void>
   setProfile: (u: User) => void
@@ -68,13 +69,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(withActingRole(user))
   }, [])
 
+  // Оюутны өөрийн бүртгэл: амжилттай бол шууд нэвтэрсэн төлөвт орно
+  const signUp = useCallback(async (v: { full_name: string; email: string; password: string }) => {
+    const { token, user } = await api<{ token: string; user: User }>('/auth/signup', { method: 'POST', body: v })
+    tokenStore.set(token)
+    setLoadError(null)
+    setProfile(withActingRole(user))
+  }, [])
+
   const signOut = useCallback(() => {
     tokenStore.clear()
     setProfile(null)
   }, [])
 
   return (
-    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signInWithMicrosoft, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ profile, loading, loadError, signIn, signInWithMicrosoft, signUp, signOut, refreshProfile, setProfile: (u: User) => setProfile(withActingRole(u)) }}>{children}</AuthContext.Provider>
   )
 }
 

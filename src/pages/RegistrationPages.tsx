@@ -30,6 +30,7 @@ import { timeAgo, useMeta } from '@/lib/meta'
 import type { Registration } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { downloadCsv, errorMessage, formatDateTime } from '@/lib/utils'
+import { SelfAssessmentsPanel } from '@/pages/SelfAssessmentPage'
 
 export function RegistrationPage() {
   const me = useProfile()
@@ -80,9 +81,7 @@ export function RegistrationPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Төгсөгчийн бүртгэл"
         title={`${meta?.year?.name ?? ''} оны төгсөгчийн бүртгэл`}
-        description="Дипломын ажил бичих төгсөх ангийн оюутны мэдээлэл. Энэ маягт Google Forms-ийг орлоно; мэдээлэл тань тэнхимд шууд очно."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
@@ -180,7 +179,7 @@ export function RegistrationsPage() {
     () => api<{ registrations: Registration[]; missing: { id: number; full_name: string; student_code: string; email: string }[]; registration_open: boolean }>('/registrations'),
     [],
   )
-  const [tab, setTab] = useState<'all' | 'submitted' | 'confirmed' | 'missing'>('all')
+  const [tab, setTab] = useState<'all' | 'submitted' | 'confirmed' | 'missing' | 'assessment'>('all')
   const [q, setQ] = useState('')
   const [review, setReview] = useState<Registration | null>(null)
   const [note, setNote] = useState('')
@@ -245,7 +244,6 @@ export function RegistrationsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Төгсөгчдийн бүртгэл"
         title="Бүртгэлийн маягтын хариулт"
         description={`${data.registrations.length} оюутан бүртгүүлсэн, ${data.missing.length} оюутан хараахан бөглөөгүй (нийт ${total}).`}
         actions={
@@ -270,6 +268,7 @@ export function RegistrationsPage() {
             { value: 'submitted', label: 'Шинэ', count: data.registrations.filter((r) => r.status === 'submitted').length },
             { value: 'confirmed', label: 'Баталгаажсан', count: data.registrations.filter((r) => r.status === 'confirmed').length },
             { value: 'missing', label: 'Бөглөөгүй', count: data.missing.length },
+            ...(manager ? [{ value: 'assessment' as const, label: 'Өөрийн үнэлгээ' }] : []),
           ]}
         />
         <div className="relative w-full sm:w-72">
@@ -277,6 +276,9 @@ export function RegistrationsPage() {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, код, сонирхлоор хайх" className="h-10 pl-9" aria-label="Хайх" />
         </div>
       </div>
+      {tab === 'assessment' ? (
+        <SelfAssessmentsPanel search={q} />
+      ) : (
       <Card>
         {tab === 'missing' ? (
           data.missing.length === 0 ? (
@@ -346,6 +348,7 @@ export function RegistrationsPage() {
           </Table>
         )}
       </Card>
+      )}
       <Dialog
         open={Boolean(review)}
         onClose={() => setReview(null)}

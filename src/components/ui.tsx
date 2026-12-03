@@ -112,11 +112,10 @@ export function Card({ className, children }: { className?: string; children: Re
   return <section className={cn('rounded-lg border border-line bg-white', className)}>{children}</section>
 }
 
-export function CardHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-xs font-medium text-slate-500">{eyebrow}</p>}
         <h2 className="text-base font-bold text-navy-900">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
@@ -130,11 +129,10 @@ export function CardBody({ className, children }: { className?: string; children
 }
 
 // ------------------------------------------------------------------ Page header
-export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted px-5 py-5 animate-rise sm:px-6">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-xs font-semibold text-brand-700">{eyebrow}</p>}
         <h1 className="text-[22px] leading-tight font-bold text-black sm:text-[26px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed font-semibold text-slate-500 sm:text-[15px]">{description}</p>}
       </div>

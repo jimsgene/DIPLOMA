@@ -574,9 +574,7 @@ export function ChannelPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Үндсэн суваг"
         title="Тэнхимийн нэгдсэн суваг"
-        description="Teams, Facebook group-ийн оронд: багш нарын мэдэгдэл, үзлэгийн даалгавар, оюутны илгээсэн файл, AI шалгалт, feedback бүгд нэг дор."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">

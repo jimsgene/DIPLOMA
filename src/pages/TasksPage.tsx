@@ -97,14 +97,8 @@ export function TasksPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Нарийн бичгийн ажлын дараалал"
         title="Ажлын самбар"
-        description={
-          <>
-            Тэнхимийн хүрээнд орсон 20 ажлын төлөвийг системийн өгөгдлөөс автоматаар тодорхойлно.
-            {d.secretary_name && <> Энэ улирлын нарийн бичиг: <span className="font-medium text-navy-900">{d.secretary_name}</span>.</>}
-          </>
-        }
+        description={d.secretary_name ? `Нарийн бичиг: ${d.secretary_name}` : undefined}
       />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]">

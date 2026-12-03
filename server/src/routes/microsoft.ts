@@ -2,7 +2,8 @@
 // 1) /start → Microsoft-ын нэвтрэх хуудас (MFA/Authenticator-ыг Microsoft шаардана)
 // 2) /callback → СЭЗИС-ийн tenant, домэйн, системд бүртгэлтэй эсэхийг шалгаад нэг удаагийн код үүсгэнэ
 // 3) /exchange → вэб апп тэр кодыг манай JWT-ээр солино (токен URL-д хэзээ ч гарахгүй)
-// Шинэ хэрэглэгчийг автоматаар үүсгэхгүй: нарийн бичиг/админ бүртгэсэн имэйлтэй таарах ёстой.
+// Шинэ хэрэглэгчийг зөвхөн оюутны имэйл (SIGNUP_DOMAINS + оюутны код) бөгөөд бүртгэл нээлттэй үед үүсгэнэ;
+// багш, шүүмжлэгч нарийн бичиг/админ бүртгэсэн имэйлтэй таарах ёстой.
 import { randomBytes } from 'node:crypto'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
@@ -10,8 +11,9 @@ import type { Config } from '../config.ts'
 import { ANONYMOUS, type Database, type Role } from '../db/index.ts'
 import { HttpError } from '../lib/errors.ts'
 import type { MicrosoftAuth } from '../lib/m365.ts'
-import { signToken } from '../auth/tokens.ts'
-import { ME_COLUMNS } from './auth.ts'
+import { ME_COLUMNS, signupOpen, STUDENT_CODE_RE } from './auth.ts'
+import { hashPassword, signToken } from '../auth/tokens.ts'
+import { managerIds, notify } from '../lib/access.ts'
 
 const STATE_TTL_MIN = 10
 const HANDOFF_TTL_SEC = 60
@@ -22,8 +24,9 @@ export function microsoftRouter(db: Database, config: Config, ms: MicrosoftAuth 
   const r = Router()
   const fail = (res: Response, code: MicrosoftLoginError) => res.redirect(302, `${config.appUrl}/login#ms_error=${code}`)
 
-  r.get('/providers', (_req, res) => {
-    res.json({ microsoft: Boolean(ms && config.microsoft), password_reset: config.mail.provider !== 'none' })
+  r.get('/providers', async (_req, res) => {
+    const signup = await db.tx(ANONYMOUS, (q) => signupOpen(q, config))
+    res.json({ microsoft: Boolean(ms && config.microsoft), password_reset: config.mail.provider !== 'none', signup, signup_domains: signup ? config.signupDomains : [] })
   })
 
   r.get('/microsoft/start', async (_req, res) => {
@@ -69,8 +72,26 @@ export function microsoftRouter(db: Database, config: Config, ms: MicrosoftAuth 
           order by (ms_oid = $1) desc nulls last limit 1`,
         [id.oid, id.email],
       )
-      const u = rows[0]
-      if (!u) return 'not_registered' as const
+      let u = rows[0]
+      if (!u) {
+        // Microsoft баталгаажуулсан оюутны имэйл бол (b23fa0101@…) бүртгэл нээлттэй үед оюутнаар шууд бүртгэнэ
+        const code = id.email.split('@')[0].toUpperCase()
+        const studentEmail = config.signupDomains.includes(domain) && STUDENT_CODE_RE.test(code)
+        if (!studentEmail || !(await signupOpen(t, config))) return 'not_registered' as const
+        const dup = await t.query(`select 1 from users where upper(student_code) = $1`, [code])
+        if (dup.rows[0]) return 'mismatch' as const
+        const created = await t.query<{ id: number }>(
+          `insert into users (email, password_hash, full_name, role, student_code, self_registered, ms_oid)
+           values ($1, $2, $3, 'student', $4, true, $5) returning id`,
+          [id.email, await hashPassword(randomBytes(24).toString('base64url'), config.bcryptCost), id.name.trim() || code, code, id.oid],
+        )
+        await notify(t, await managerIds(t), {
+          kind: 'signup',
+          title: `${id.name.trim() || code} (${code}) Microsoft 365-аар бүртгүүллээ`,
+          link: '/registrations',
+        })
+        u = { id: created.rows[0].id, is_active: true, ms_oid: id.oid }
+      }
       if (u.ms_oid && u.ms_oid !== id.oid) return 'mismatch' as const
       if (!u.is_active) return 'inactive' as const
       if (!u.ms_oid) await t.query(`update users set ms_oid = $1 where id = $2`, [id.oid, u.id])

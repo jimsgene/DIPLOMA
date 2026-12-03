@@ -355,7 +355,7 @@ export function WorkPage() {
         <div className="min-w-0 space-y-6">
           {(milestone.instructions || data.criteria.length > 0) && (
             <Card>
-              <CardHeader eyebrow="Заавар" title="Үзлэгийн шаардлага" />
+              <CardHeader title="Үзлэгийн шаардлага" />
               <CardBody>
                 {milestone.instructions && <p className="text-[14px] leading-relaxed whitespace-pre-line text-slate-700">{milestone.instructions}</p>}
                 {data.criteria.length > 0 && (
@@ -380,7 +380,6 @@ export function WorkPage() {
 
           <Card>
             <CardHeader
-              eyebrow="Илгээмж"
               title={isStudent ? 'Миний материал' : 'Оюутны илгээсэн материал'}
               description={data.submissions.length ? `${data.submissions.length} хувилбар` : undefined}
             />
@@ -482,7 +481,7 @@ export function WorkPage() {
 
           {selected && (
             <Card>
-              <CardHeader eyebrow="Feedback" title="Материал дээрх сэтгэгдэл" description="Удирдагч, комисс, оюутан хоорондоо энд харилцана." />
+              <CardHeader title="Материал дээрх сэтгэгдэл" />
               <CardBody>
                 <CommentThread
                   items={comments}
@@ -509,7 +508,7 @@ export function WorkPage() {
             <Notice tone="amber">Энэ үзлэгт тухайн төрлийн шалгуур тохируулаагүй байна. «Үзлэгийн тохиргоо» хэсгээс нэмнэ.</Notice>
           )}
           <Card>
-            <CardHeader eyebrow="Буцаасан үнэлгээ" title={`Үнэлгээ (${evaluations.length})`} />
+            <CardHeader title={`Үнэлгээ (${evaluations.length})`} />
             <CardBody>
               {evaluations.length === 0 ? (
                 <p className="text-sm text-slate-500">Багш нар үнэлгээгээ илгээхэд энд харагдана.</p>

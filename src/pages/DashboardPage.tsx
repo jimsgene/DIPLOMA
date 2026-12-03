@@ -29,7 +29,7 @@ function greeting() {
   return 'Оройн мэнд'
 }
 
-function Hero({ title, children, aside }: { title: string; children?: React.ReactNode; aside?: React.ReactNode }) {
+function Hero({ title, children, aside }: { title?: string; children?: React.ReactNode; aside?: React.ReactNode }) {
   const profile = useProfile()
   const { meta } = useMeta()
   return (
@@ -43,7 +43,7 @@ function Hero({ title, children, aside }: { title: string; children?: React.Reac
           <h1 className="mt-2 text-[22px] leading-tight font-bold text-black sm:text-[26px]">
             {greeting()}, <span className="text-brand-700">{profile.full_name.split(/[\s.]+/).filter(Boolean).slice(-1)[0]}</span>
           </h1>
-          <p className="mt-1.5 text-sm font-semibold text-slate-500 sm:text-[15px]">{title}</p>
+          {title && <p className="mt-1.5 text-sm font-semibold text-slate-500 sm:text-[15px]">{title}</p>}
           {children && <div className="mt-5">{children}</div>}
         </div>
         {aside}
@@ -62,7 +62,6 @@ function StudentDashboard() {
   const p = project.data
   const list = assignments.data ?? []
   const next = list.find((a) => a.is_open && !a.submission_id)
-  const graded = list.filter((a) => a.points !== null && (a.evaluator_count ?? 0) > 0)
 
   const steps = [
     { done: Boolean(dash.data?.registration_status), label: 'Төгсөгчийн бүртгэл бөглөх', to: '/registration', icon: FileSignature },
@@ -75,7 +74,7 @@ function StudentDashboard() {
   return (
     <>
       <Hero
-        title={p ? p.title : 'Дипломын ажлаа эхлүүлэхэд бэлэн үү?'}
+        title={p?.title}
         aside={
           p && (
             <ScoreRing
@@ -117,10 +116,10 @@ function StudentDashboard() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
-          <CardHeader eyebrow="Үе шатууд" title="Даалгавар ба оноо" actions={<Link to="/assignments" className="text-[13px] font-medium text-brand-600 hover:underline">Бүгдийг харах →</Link>} />
+          <CardHeader title="Даалгавар ба оноо" actions={<Link to="/assignments" className="text-[13px] font-medium text-brand-600 hover:underline">Бүгдийг харах →</Link>} />
           <CardBody>
             {list.length === 0 ? (
-              <p className="text-sm text-slate-500">Сэдэв батлагдсаны дараа үзлэгийн даалгаврууд энд харагдана.</p>
+              <p className="text-sm text-slate-500">Даалгавар алга.</p>
             ) : (
               <ul className="space-y-3">
                 {list.map((a) => (
@@ -144,11 +143,10 @@ function StudentDashboard() {
                 ))}
               </ul>
             )}
-            {graded.length > 0 && <p className="mt-4 text-xs text-slate-500">{graded.length} үе шат дүгнэгдсэн.</p>}
           </CardBody>
         </Card>
         <Card>
-          <CardHeader eyebrow="Эхлэх алхам" title="Хийх ажлын жагсаалт" />
+          <CardHeader title="Хийх ажлын жагсаалт" />
           <CardBody>
             <ol className="space-y-2">
               {steps.map((s, i) => (
@@ -186,7 +184,7 @@ function StaffDashboard() {
   const d = dash.data
   return (
     <>
-      <Hero title={d.to_grade ? `Танд үнэлэх ${d.to_grade} материал хүлээгдэж байна.` : 'Одоогоор үнэлэх шинэ материал алга.'}>
+      <Hero>
         <div className="flex flex-wrap gap-2">
           <Link to="/assignments" className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-[18px] text-sm font-semibold text-white hover:bg-brand-700">
             <ClipboardCheck className="size-4" /> Үнэлгээ рүү
@@ -204,7 +202,7 @@ function StaffDashboard() {
         <StatCard label="Миний санал болгосон сэдэв" value={d.my_topics} icon={<Lightbulb className="size-4" />} tone="ai" />
       </div>
       <Card>
-        <CardHeader eyebrow="Үзлэгүүд" title="Илгээмж ба үнэлгээний явц" />
+        <CardHeader title="Илгээмж ба үнэлгээний явц" />
         <CardBody>
           {assignments.loading && !assignments.data ? (
             <LoadingState />
@@ -278,7 +276,7 @@ function ManagerDashboard() {
 
   return (
     <>
-      <Hero title="Төгсөлтийн бүх урсгалын товч дүр зураг.">
+      <Hero>
         <div className="grid max-w-xl grid-cols-3 gap-3">
           {[
             ['Оюутан', c.students],
@@ -312,10 +310,10 @@ function ManagerDashboard() {
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader eyebrow="Анхаарах" title="Шийдвэрлэх ажил" />
+          <CardHeader title="Шийдвэрлэх ажил" />
           <CardBody className="space-y-2">
             {actions.length === 0 ? (
-              <Notice tone="green">Хүлээгдэж буй ажил алга. Бүх зүйл хэвийн байна.</Notice>
+              <Notice tone="green">Хүлээгдэж буй ажил алга.</Notice>
             ) : (
               actions.map((a) => (
                 <Link key={a.text} to={a.to} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-[13.5px] transition hover:bg-paper">
@@ -328,18 +326,17 @@ function ManagerDashboard() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader eyebrow="Хурдан холбоос" title="Excel, Forms, Teams-ийн оронд" />
+          <CardHeader title="Хурдан холбоос" />
           <CardBody className="grid grid-cols-2 gap-3">
             {[
-              { to: '/registrations', icon: FileSignature, t: 'Бүртгэлийн маягт', d: 'Forms-ийн оронд' },
-              { to: '/assignments', icon: BookOpenCheck, t: 'Үзлэгийн даалгавар', d: 'Teams-ийн оронд' },
-              { to: '/gradebook', icon: Sheet, t: 'Дүнгийн нэгтгэл', d: 'Excel-ийн оронд' },
-              { to: '/reviews', icon: GraduationCap, t: 'Шүүмж', d: 'Шүүмжлэгч хуваарилах' },
+              { to: '/registrations', icon: FileSignature, t: 'Бүртгэлийн маягт' },
+              { to: '/assignments', icon: BookOpenCheck, t: 'Үзлэгийн даалгавар' },
+              { to: '/gradebook', icon: Sheet, t: 'Дүнгийн нэгтгэл' },
+              { to: '/reviews', icon: GraduationCap, t: 'Шүүмж' },
             ].map((x) => (
               <Link key={x.to} to={x.to} className="rounded-xl bg-paper p-4 ring-1 ring-line transition hover:bg-white hover:shadow-card">
                 <x.icon className="size-5 text-brand-600" />
                 <p className="mt-3 text-[13.5px] font-semibold text-slate-900">{x.t}</p>
-                <p className="text-xs text-slate-500">{x.d}</p>
               </Link>
             ))}
           </CardBody>

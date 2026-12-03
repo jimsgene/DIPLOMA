@@ -193,13 +193,7 @@ export function AssignmentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Үзлэг, даалгавар"
         title={me.role === 'student' ? 'Миний даалгаврууд' : 'Үзлэгийн самбарууд'}
-        description={
-          me.role === 'student'
-            ? 'Үзлэг бүрт материалаа илгээж, AI-ийн нийцлийн шалгалт, багшийн feedback болон оноогоо эндээс харна.'
-            : 'Үзлэг бүрийн илгээмж, AI нийцэл, таны үнэлгээний явцыг нэг дороос хянана.'
-        }
       />
       {loading && !data ? (
         <LoadingState />
@@ -251,9 +245,8 @@ export function BoardPage() {
         <ArrowLeft className="size-4" /> Бүх үзлэг
       </Link>
       <PageHeader
-        eyebrow="Үзлэгийн самбар"
         title={data.milestone.name}
-        description={`${dueLabel(data.milestone.due_date)} · дээд оноо ${formatScore(data.milestone.max_score)}. Мөрөн дээр дарж материалыг харж, AI тайланг шалгаад үнэлгээ өгнө.`}
+        description={`${dueLabel(data.milestone.due_date)} · дээд оноо ${formatScore(data.milestone.max_score)}`}
       />
       <div className="mb-5 grid gap-4 sm:grid-cols-4">
         {[

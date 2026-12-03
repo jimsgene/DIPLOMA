@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, GraduationCap, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button, Field, Input, Notice } from '@/components/ui'
@@ -13,16 +13,33 @@ const MS_ERRORS: Record<string, string> = {
   denied: 'Microsoft-ын нэвтрэлтийг цуцаллаа.',
   state: 'Нэвтрэх хугацаа дууссан байна. Дахин оролдоно уу.',
   tenant: 'Зөвхөн СЭЗИС-ийн Microsoft 365 бүртгэлээр нэвтэрнэ.',
-  domain: 'Зөвхөн сургуулийн (@ufe.edu.mn) имэйлээр нэвтэрнэ.',
-  not_registered: 'Таны сургуулийн имэйл системд бүртгэлгүй байна. Тэнхимийн нарийн бичигт хандана уу.',
+  domain: 'Зөвхөн сургуулийн имэйлээр нэвтэрнэ.',
+  not_registered: 'Таны сургуулийн имэйл системд бүртгэлгүй байна. Эхлээд бүртгүүлэх эсвэл тэнхимийн нарийн бичигт хандана уу.',
   mismatch: 'Энэ бүртгэл өөр Microsoft бүртгэлтэй холбогдсон байна. Тэнхимийн нарийн бичигт хандана уу.',
   inactive: 'Таны бүртгэл идэвхгүй байна. Тэнхимийн нарийн бичигт хандана уу.',
   failed: 'Microsoft-оор нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.',
 }
 
+interface Providers {
+  microsoft: boolean
+  password_reset?: boolean
+  signup?: boolean
+  signup_domains?: string[]
+}
+
+function useProviders() {
+  const [p, setP] = useState<Providers | null>(null)
+  useEffect(() => {
+    api<Providers>('/auth/providers')
+      .then(setP)
+      .catch(() => setP({ microsoft: false }))
+  }, [])
+  return p
+}
+
 function MicrosoftLogo() {
   return (
-    <svg viewBox="0 0 21 21" className="size-4" aria-hidden>
+    <svg viewBox="0 0 21 21" className="size-[18px]" aria-hidden>
       <rect x="1" y="1" width="9" height="9" fill="#f25022" />
       <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
       <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
@@ -31,85 +48,101 @@ function MicrosoftLogo() {
   )
 }
 
-const STAGES = ['Бүртгэл', 'Сэдэв', 'I–III үзлэг', 'Урьдчилсан', 'Шүүмж', 'Хамгаалалт']
-
-export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+/** Нэвтрэх, бүртгүүлэх, нууц үг сэргээх хуудасны нийтлэг төв карт */
+export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="min-h-screen bg-white">
-      <header className="flex h-[60px] items-center gap-2.5 border-b border-line px-4 sm:px-6">
-        <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-white" aria-hidden>
-          <GraduationCap className="size-5" />
-        </span>
-        <span className="leading-tight">
-          <span className="block text-base font-bold text-black">Дипломын явц</span>
-          <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · Мэдээллийн системийн менежментийн тэнхим</span>
-        </span>
-      </header>
-
-      <main className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6 sm:py-8">
-        <section className="flex items-center justify-between gap-6 rounded-lg bg-muted px-5 py-6 sm:px-8">
-          <div className="min-w-0">
-            <h1 className="text-[22px] leading-tight font-bold text-black sm:text-[26px]">Дипломын ажлын явцын систем</h1>
-            <p className="mt-2 max-w-2xl text-sm font-semibold text-slate-500 sm:text-base">
-              Сэдвээс хамгаалалт хүртэлх бүх алхам нэг дор: материал илгээх, AI шалгалт, багшийн үнэлгээ, дүнгийн нэгтгэл.
-            </p>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-4 py-10">
+      <main className="w-full max-w-[400px] animate-rise">
+        <section className="rounded-2xl border border-line bg-white px-6 pt-8 pb-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:px-8">
+          <div className="flex flex-col items-center text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_6px_16px_-6px_rgba(34,139,230,0.7)]" aria-hidden>
+              <GraduationCap className="size-7" />
+            </span>
+            <h1 className="mt-4 text-[22px] leading-tight font-bold text-black">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
-          <span className="hidden size-[88px] shrink-0 items-center justify-center rounded-full bg-brand-500 text-white sm:flex" aria-hidden>
-            <GraduationCap className="size-11" />
-          </span>
+          <div className="mt-7">{children}</div>
+          {footer && <div className="mt-6 text-center text-xs leading-relaxed text-slate-500">{footer}</div>}
         </section>
-
-        <div className="mt-4 flex items-start gap-3 rounded-lg bg-brand-100 px-4 py-3.5 text-sm text-brand-700">
-          <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p>Google Forms, Teams, Excel-ийг орлоно. Бүртгэлгүй бол тэнхимийн нарийн бичигт хандана уу.</p>
-        </div>
-
-        <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,420px)_1fr] md:items-start">
-          <section className="rounded-lg border border-line bg-white p-5 animate-rise sm:p-6">
-            <h2 className="text-xl font-bold text-black">{title}</h2>
-            <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-            <div className="mt-6">{children}</div>
-          </section>
-
-          <section className="hidden rounded-lg border border-line md:block" aria-label="Дипломын үе шат">
-            <p className="border-b border-line px-5 py-4 text-sm font-bold text-black">Дипломын үе шат</p>
-            <ol>
-              {STAGES.map((st, i) => (
-                <li key={st} className={cn('flex items-center gap-3 px-5 py-3 text-sm', i % 2 === 0 && 'bg-paper')}>
-                  <span className="flex size-6 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{i + 1}</span>
-                  <span className="text-navy-900">{st}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-        <p className="mt-10 text-center text-xs text-slate-400">© {new Date().getFullYear()} СЭЗИС, МСМ-ийн тэнхим</p>
+        <p className="mt-6 text-center text-xs text-slate-400">© {new Date().getFullYear()} СЭЗИС · Мэдээллийн системийн менежментийн тэнхим</p>
       </main>
     </div>
   )
 }
-export function LoginPage() {
-  const { profile, signIn, signInWithMicrosoft, loading } = useAuth()
-  const navigate = useNavigate()
+
+const authInput = 'h-11 border-transparent bg-muted text-[15px] focus:bg-white'
+
+function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        type={show ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Нууц үг"
+        className={cn(authInput, 'pr-11')}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-navy-900"
+        aria-label={show ? 'Нууц үгийг нуух' : 'Нууц үгийг харуулах'}
+      >
+        {show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+      </button>
+    </div>
+  )
+}
+
+/** «эсвэл» хуваагч ба Microsoft 365 товч */
+function MicrosoftSection({ enabled, onDisabled, busy, setBusy }: { enabled: boolean; onDisabled: () => void; busy: boolean; setBusy: (b: boolean) => void }) {
+  return (
+    <>
+      <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-line" />
+        эсвэл
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <Button
+        variant="ink"
+        size="lg"
+        className="h-11 w-full text-[15px]"
+        loading={busy}
+        icon={<MicrosoftLogo />}
+        onClick={() => {
+          if (!enabled) return onDisabled()
+          setBusy(true)
+          window.location.assign('/api/auth/microsoft/start')
+        }}
+      >
+        Microsoft 365-аар нэвтрэх
+      </Button>
+    </>
+  )
+}
+
+function useRedirectIfSignedIn() {
+  const { profile, loading } = useAuth()
   const location = useLocation()
+  if (loading || !profile) return null
+  const from = (location.state as { from?: string } | null)?.from
+  return <Navigate to={from && from !== '/login' && from !== '/signup' ? from : '/'} replace />
+}
+
+export function LoginPage() {
+  const { signIn, signInWithMicrosoft } = useAuth()
+  const navigate = useNavigate()
+  const providers = useProviders()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
-  const [microsoft, setMicrosoft] = useState(false)
-  const [canReset, setCanReset] = useState(false)
   const [msBusy, setMsBusy] = useState(false)
   const handled = useRef(false)
-
-  useEffect(() => {
-    api<{ microsoft: boolean; password_reset?: boolean }>('/auth/providers')
-      .then((p) => {
-        setMicrosoft(p.microsoft)
-        setCanReset(Boolean(p.password_reset))
-      })
-      .catch(() => setMicrosoft(false))
-  }, [])
 
   // Microsoft-оос буцаж ирэхэд: #ms=<нэг удаагийн код> эсвэл #ms_error=<шалтгаан>
   useEffect(() => {
@@ -131,10 +164,8 @@ export function LoginPage() {
       .finally(() => setMsBusy(false))
   }, [signInWithMicrosoft, navigate])
 
-  if (!loading && profile) {
-    const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={from && from !== '/login' ? from : '/'} replace />
-  }
+  const redirect = useRedirectIfSignedIn()
+  if (redirect) return redirect
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -159,52 +190,147 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Системд нэвтрэх"
-      subtitle={microsoft ? 'Сургуулийн Microsoft 365 бүртгэлээрээ, эсвэл тэнхимээс олгосон нууц үгээр нэвтэрнэ үү.' : 'Тэнхимээс олгосон имэйл, нууц үгээ ашиглан нэвтэрнэ үү.'}
+      footer={
+        providers?.signup ? (
+          <>
+            Бүртгэлгүй юу?{' '}
+            <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
+              Оюутнаар бүртгүүлэх
+            </Link>
+          </>
+        ) : (
+          'Бүртгэлтэй холбоотой асуудлаар тэнхимийн нарийн бичигт хандана уу.'
+        )
+      }
     >
-      {microsoft && (
-        <>
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            loading={msBusy}
-            icon={<MicrosoftLogo />}
-            onClick={() => {
-              setMsBusy(true)
-              window.location.assign('/api/auth/microsoft/start')
-            }}
-          >
-            Microsoft 365-аар нэвтрэх
-          </Button>
-          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-            <span className="h-px flex-1 bg-line" />
-            эсвэл нууц үгээр
-            <span className="h-px flex-1 bg-line" />
-          </div>
-        </>
-      )}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label="Имэйл хаяг" required error={fields.email}>
+        <Field label="Имэйл" error={fields.email}>
           {(id) => (
-            <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@ufe.edu.mn" />
+            <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@ufe.edu.mn" className={authInput} />
           )}
         </Field>
-        <Field label="Нууц үг" required error={fields.password}>
-          {(id) => <Input id={id} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        <Field label="Нууц үг" error={fields.password}>
+          {(id) => <PasswordInput id={id} value={password} onChange={setPassword} autoComplete="current-password" />}
         </Field>
-        {canReset && (
-          <div className="-mt-2 text-right">
-            <Link to="/forgot" className="text-sm font-medium text-brand-700 hover:underline">
+        {providers?.password_reset && (
+          <div className="-mt-1 text-right">
+            <Link to="/forgot" className="text-[13px] text-slate-500 hover:text-brand-700 hover:underline">
               Нууц үгээ мартсан уу?
             </Link>
           </div>
         )}
         {error && <Notice tone="red">{error}</Notice>}
-        <Button type="submit" size="lg" className="w-full" loading={submitting}>
+        <Button type="submit" size="lg" className="h-11 w-full text-[15px]" loading={submitting}>
           Нэвтрэх
-          {!submitting && <ArrowRight className="size-4" aria-hidden />}
         </Button>
       </form>
+      <MicrosoftSection enabled={Boolean(providers?.microsoft)} onDisabled={() => setError(MS_ERRORS.disabled)} busy={msBusy} setBusy={setMsBusy} />
+    </AuthShell>
+  )
+}
+
+/** Имэйлийн @-ийн өмнөх хэсгээс оюутны код (серверийн дүрэмтэй ижил) */
+function studentCodeOf(email: string): string | null {
+  const local = email.trim().split('@')[0]?.toUpperCase() ?? ''
+  return /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{6,12}$/.test(local) ? local : null
+}
+
+export function SignupPage() {
+  const { signUp } = useAuth()
+  const navigate = useNavigate()
+  const providers = useProviders()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [fields, setFields] = useState<Record<string, string>>({})
+  const [msBusy, setMsBusy] = useState(false)
+
+  const redirect = useRedirectIfSignedIn()
+  if (redirect) return redirect
+
+  const domain = providers?.signup_domains?.[0]
+  const code = studentCodeOf(email)
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const f: Record<string, string> = {}
+    if (name.trim().length < 4) f.full_name = 'Овог, нэрээ бүтэн бичнэ үү.'
+    if (!email.trim()) f.email = 'Сургуулийн имэйлээ оруулна уу.'
+    if (password.length < 8) f.password = 'Нууц үг хамгийн багадаа 8 тэмдэгт байна.'
+    setFields(f)
+    if (Object.keys(f).length) return
+    setSubmitting(true)
+    try {
+      await signUp({ full_name: name.trim(), email: email.trim(), password })
+      navigate('/welcome', { replace: true })
+    } catch (err) {
+      setFields(fieldErrors(err))
+      setError(errorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const footer = (
+    <>
+      Бүртгэлтэй юу?{' '}
+      <Link to="/login" className="font-semibold text-brand-700 hover:underline">
+        Нэвтрэх
+      </Link>
+    </>
+  )
+
+  if (providers && !providers.signup) {
+    return (
+      <AuthShell title="Бүртгэл хаалттай" footer={footer}>
+        <Notice tone="amber">Нарийн бичиг бүртгэлийг нээсний дараа бүртгүүлнэ.</Notice>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell
+      title="Шинэ бүртгэл үүсгэх"
+      footer={
+        <>
+          <p>Бүртгүүлснээр та оруулсан мэдээллээ үнэн зөв гэдгийг баталж байна.</p>
+          <p className="mt-3">{footer}</p>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <Field label="Овог, нэр" error={fields.full_name}>
+          {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Жишээ нь: Батын Сараа" className={authInput} />}
+        </Field>
+        <Field
+          label="Сургуулийн имэйл"
+          error={fields.email}
+          hint={code ? `Оюутны код: ${code}` : undefined}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={`b23fa0101@${domain ?? 'ufenu.edu.mn'}`}
+              className={authInput}
+            />
+          )}
+        </Field>
+        <Field label="Нууц үг" error={fields.password}>
+          {(id) => <PasswordInput id={id} value={password} onChange={setPassword} autoComplete="new-password" />}
+        </Field>
+        {error && !Object.keys(fields).length && <Notice tone="red">{error}</Notice>}
+        <Button type="submit" size="lg" className="h-11 w-full text-[15px]" loading={submitting}>
+          Бүртгэл үүсгэх
+        </Button>
+      </form>
+      <MicrosoftSection enabled={Boolean(providers?.microsoft)} onDisabled={() => setError(MS_ERRORS.disabled)} busy={msBusy} setBusy={setMsBusy} />
     </AuthShell>
   )
 }

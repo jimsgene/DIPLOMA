@@ -35,9 +35,7 @@ export function TeachersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Тэнхим"
         title="Багш нар"
-        description="Удирдагч багшаа сонгохдоо судалгааны чиглэл, заадаг хичээлээр нь хайж болно."
         actions={
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />

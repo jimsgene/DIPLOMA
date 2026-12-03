@@ -313,9 +313,7 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Хуваарь ба протокол"
         title="Үзлэг, хамгаалалтын хуваарь"
-        description="Төсөл бүрийн цаг, өрөөг тавьж оюутнуудад мэдэгдэнэ. Хурлын үеэр протокол хөтөлж, гадны гишүүний оноог оруулна."
       />
       <Tabs className="mb-5" value={String(current ?? '')} onChange={(v) => setMid(Number(v))} items={stages.map((m) => ({ value: String(m.id), label: m.name }))} />
       {loading && !data ? (

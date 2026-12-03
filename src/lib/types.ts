@@ -18,6 +18,8 @@ export interface User {
   acting_role?: AppRole | null
   /** Бүртгэл дээрх жинхэнэ эрх */
   base_role?: AppRole
+  /** Оюутан идэвхтэй жилийн өөрийн үнэлгээг хараахан бөглөөгүй бол true */
+  needs_self_assessment?: boolean
   is_active: boolean
   created_at: string
   updated_at: string

@@ -17,6 +17,8 @@ import { channelRouter } from './routes/channel.ts'
 import { reportsRouter } from './routes/reports.ts'
 import { processRouter } from './routes/process.ts'
 import { secretaryRouter } from './routes/secretary.ts'
+import { calendarRouter } from './routes/calendar.ts'
+import { selfAssessmentRouter } from './routes/selfAssessment.ts'
 import { createAiQueue, type AiQueue } from './ai/analyze.ts'
 import { microsoftRouter } from './routes/microsoft.ts'
 import { createMicrosoftAuth, type MicrosoftAuth } from './lib/m365.ts'
@@ -58,6 +60,8 @@ export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai =
   app.use('/api', reportsRouter(db, config))
   app.use('/api', processRouter(db, config))
   app.use('/api', secretaryRouter(db, config))
+  app.use('/api', calendarRouter(db, config))
+  app.use('/api', selfAssessmentRouter(db, config))
 
   // Cloud-д нэг сервер: бэлэн frontend (npm run build → dist/)-ийг энэ API өөрөө дамжуулна
   if (config.webDir && existsSync(join(config.webDir, 'index.html'))) {

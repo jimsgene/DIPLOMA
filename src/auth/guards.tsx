@@ -24,6 +24,8 @@ export function RequireAuth() {
     )
   }
   if (!profile) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // Оюутан анх нэвтрэхдээ өөрийн үнэлгээний асуулгыг бөглөнө
+  if (profile.needs_self_assessment && location.pathname !== '/welcome') return <Navigate to="/welcome" replace />
   return <Outlet />
 }
 
