@@ -26,6 +26,7 @@ import { TeachersPage } from '@/pages/TeachersPage'
 import { SchedulePage } from '@/pages/SchedulePage'
 import { TasksPage } from '@/pages/TasksPage'
 import { CalendarPage } from '@/pages/CalendarPage'
+import { NotebookPage } from '@/pages/NotebookPage'
 
 function NotFoundPage() {
   return (
@@ -81,6 +82,7 @@ export default function App() {
                 </Route>
                 <Route element={<RequireRole roles={STAFF_ROLES} />}>
                   <Route path="board/:milestoneId" element={<BoardPage />} />
+                  <Route path="notebook" element={<NotebookPage />} />
                   <Route path="projects" element={<ProjectsPage />} />
                   <Route path="reviews" element={<ReviewsPage />} />
                   <Route path="reviews/:projectId" element={<ReviewFormPage />} />

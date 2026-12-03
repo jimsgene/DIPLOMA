@@ -12,6 +12,7 @@ import { usersRouter } from './routes/users.ts'
 import { metaRouter } from './routes/meta.ts'
 import { topicsRouter } from './routes/topics.ts'
 import { orgLinkRouter } from './routes/orgLink.ts'
+import { notebookRouter } from './routes/notebook.ts'
 import { workRouter } from './routes/work.ts'
 import { adminRouter } from './routes/admin.ts'
 import { channelRouter } from './routes/channel.ts'
@@ -60,6 +61,7 @@ export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai =
   app.use('/api', orgLinkRouter(db, config))
   app.use('/api', topicsRouter(db, config))
   app.use('/api', workRouter(db, config, ai))
+  app.use('/api', notebookRouter(db, config))
   app.use('/api', adminRouter(db, config))
   app.use('/api', channelRouter(db, config))
   app.use('/api', reportsRouter(db, config))

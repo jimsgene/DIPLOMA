@@ -19,6 +19,7 @@ import {
   Contact,
   CalendarClock as CalendarClockIcon,
   Menu,
+  NotebookPen,
   Settings2,
   Sheet,
   Users,
@@ -58,6 +59,7 @@ const I = {
   topics: { to: '/topics', label: 'Сэдвийн сан', icon: Lightbulb },
   myThesis: { to: '/my-thesis', label: 'Миний диплом', icon: BookOpenCheck },
   assignments: { to: '/assignments', label: 'Үзлэг, даалгавар', icon: ClipboardList },
+  notebook: { to: '/notebook', label: 'Үнэлгээний тэмдэглэл', icon: NotebookPen },
   projects: { to: '/projects', label: 'Төслүүд', icon: FolderKanban },
   gradebook: { to: '/gradebook', label: 'Дүнгийн нэгтгэл', icon: Sheet },
   reviews: { to: '/reviews', label: 'Шүүмж', icon: GraduationCap },
@@ -69,18 +71,18 @@ const NAV: Record<AppRole, NavGroup[]> = {
   student: [{ items: [I.dashboard, I.calendar, I.channel, I.topics, I.teachers, I.myThesis, I.assignments] }],
   advisor: [
     { items: [I.dashboard, I.calendar, I.channel] },
-    { title: 'Ажил', items: [I.assignments, I.projects, I.topics, I.schedule, I.gradebook] },
+    { title: 'Ажил', items: [I.assignments, I.notebook, I.projects, I.topics, I.schedule, I.gradebook] },
     { title: 'Бусад', items: [I.registrations, I.reviews, I.teachers] },
   ],
-  reviewer: [{ items: [I.dashboard, I.calendar, I.channel, I.reviews, I.assignments] }],
+  reviewer: [{ items: [I.dashboard, I.calendar, I.channel, I.reviews, I.assignments, I.notebook] }],
   head: [
     { items: [I.dashboard, I.calendar, I.tasks, I.channel] },
-    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
+    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.notebook, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
   secretary: [
     { items: [I.dashboard, I.calendar, I.tasks, I.channel] },
-    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
+    { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.notebook, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
 }
@@ -126,7 +128,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'relative mx-2 flex h-[30px] items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200',
+                      'relative mx-2 flex h-7 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200',
                       isActive ? 'font-medium text-white' : 'text-navy-800 hover:bg-muted hover:text-brand-600',
                     )
                   }
