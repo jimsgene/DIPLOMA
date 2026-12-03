@@ -17,13 +17,13 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 
 type ButtonSize = 'sm' | 'md' | 'lg'
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white shadow-sm shadow-brand-600/25 hover:bg-brand-700 disabled:bg-brand-600/50 disabled:shadow-none',
+  primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-muted disabled:text-slate-400',
   ink: 'bg-navy-900 text-white hover:bg-navy-800 disabled:bg-navy-900/50',
-  secondary: 'bg-white text-slate-800 ring-1 ring-inset ring-line hover:bg-paper hover:ring-slate-300 disabled:text-slate-400',
-  ghost: 'text-slate-700 hover:bg-slate-900/5 disabled:text-slate-400',
-  danger: 'bg-white text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-50 disabled:text-red-300',
-  success: 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/25 hover:bg-emerald-800 disabled:bg-emerald-700/50',
-  ai: 'bg-ai text-white shadow-sm shadow-ai-500/30 hover:brightness-110 disabled:opacity-50',
+  secondary: 'bg-white text-navy-900 ring-1 ring-inset ring-control hover:bg-paper disabled:text-slate-400',
+  ghost: 'text-navy-800 hover:bg-muted disabled:text-slate-400',
+  danger: 'bg-white text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 disabled:text-red-300',
+  success: 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-600/50',
+  ai: 'bg-ai text-white hover:brightness-110 disabled:opacity-50',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,8 +43,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100',
-        { sm: 'h-8 px-3 text-[13px] rounded-lg', md: 'h-10 px-4 text-sm', lg: 'h-12 px-6 text-[15px]' }[size],
+        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0',
+        { sm: 'h-[30px] px-3.5 text-xs', md: 'h-9 px-[18px] text-sm', lg: 'h-[42px] px-[22px] text-base' }[size],
         buttonVariants[variant],
         className,
       )}
@@ -58,22 +58,22 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 // ------------------------------------------------------------------ Form controls
 const controlBase =
-  'w-full rounded-xl border border-line bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:bg-paper disabled:text-slate-500 aria-[invalid=true]:border-red-400 aria-[invalid=true]:ring-red-100'
+  'w-full rounded-lg border border-control bg-white px-3 text-sm text-navy-900 placeholder:text-[#adb5bd] transition-colors focus:border-brand-600 focus:outline-none disabled:bg-muted disabled:text-slate-500 aria-[invalid=true]:border-red-500 aria-[invalid=true]:text-red-700'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(controlBase, 'h-11', className)} {...props} />
+  return <input ref={ref} className={cn(controlBase, 'h-9', className)} {...props} />
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
   { className, rows = 4, ...props },
   ref,
 ) {
-  return <textarea ref={ref} rows={rows} className={cn(controlBase, 'py-2.5 leading-relaxed', className)} {...props} />
+  return <textarea ref={ref} rows={rows} className={cn(controlBase, 'py-2 leading-relaxed', className)} {...props} />
 })
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...props }, ref) {
   return (
-    <select ref={ref} className={cn(controlBase, 'h-11 pr-9', className)} {...props}>
+    <select ref={ref} className={cn(controlBase, 'h-9 pr-9', className)} {...props}>
       {children}
     </select>
   )
@@ -97,9 +97,9 @@ export function Field({
   const id = useId()
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={id} className="block text-[13px] font-medium text-slate-700">
+      <label htmlFor={id} className="block text-sm font-medium text-navy-900">
         {label}
-        {required && <span className="ml-0.5 text-accent-600">*</span>}
+        {required && <span className="ml-1 text-red-600">*</span>}
       </label>
       {children(id)}
       {error ? <p className="text-xs text-red-700">{error}</p> : hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
@@ -109,15 +109,15 @@ export function Field({
 
 // ------------------------------------------------------------------ Card
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn('rounded-2xl border border-line bg-white shadow-card', className)}>{children}</section>
+  return <section className={cn('rounded-lg border border-line bg-white', className)}>{children}</section>
 }
 
 export function CardHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase">{eyebrow}</p>}
-        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+        {eyebrow && <p className="mb-1 text-xs font-medium text-slate-500">{eyebrow}</p>}
+        <h2 className="text-base font-bold text-navy-900">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -132,11 +132,11 @@ export function CardBody({ className, children }: { className?: string; children
 // ------------------------------------------------------------------ Page header
 export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4 animate-rise">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted px-5 py-5 animate-rise sm:px-6">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-2 text-[11px] font-semibold tracking-[0.16em] text-brand-600 uppercase">{eyebrow}</p>}
-        <h1 className="font-display text-2xl font-semibold text-navy-900 sm:text-[30px] sm:leading-tight">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">{description}</p>}
+        {eyebrow && <p className="mb-1 text-xs font-semibold text-brand-700">{eyebrow}</p>}
+        <h1 className="text-[22px] leading-tight font-bold text-black sm:text-[26px]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed font-semibold text-slate-500 sm:text-[15px]">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -212,14 +212,14 @@ export function ScoreRing({
   const pct = value === null || value === undefined ? 0 : Math.max(0, Math.min(1, value / max))
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const auto = pct >= 0.75 ? '#13856b' : pct >= 0.4 ? '#ec9f22' : '#d4493d'
+  const auto = pct >= 0.75 ? '#2f9e44' : pct >= 0.4 ? '#fd7e14' : '#e03131'
   return (
     <div className={cn('relative inline-flex shrink-0 items-center justify-center', className)} style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#7b4ff0" />
-            <stop offset="100%" stopColor="#3445dc" />
+            <stop offset="0%" stopColor="#845ef7" />
+            <stop offset="100%" stopColor="#1c7ed6" />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-slate-900/[0.07]" />
@@ -231,7 +231,7 @@ export function ScoreRing({
             fill="none"
             strokeWidth={stroke}
             strokeLinecap="round"
-            stroke={tone === 'ai' ? `url(#${id})` : tone === 'brand' ? '#3445dc' : auto}
+            stroke={tone === 'ai' ? `url(#${id})` : tone === 'brand' ? '#1c7ed6' : auto}
             strokeDasharray={c}
             strokeDashoffset={c * (1 - pct)}
             style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(.2,.8,.2,1)' }}
@@ -265,12 +265,12 @@ export function StatCard({
     ai: 'bg-ai-50 text-ai-600',
   }[tone]
   return (
-    <div className="group rounded-2xl border border-line bg-white px-5 py-4 shadow-card transition-shadow hover:shadow-lift">
+    <div className="group rounded-lg border border-line bg-white px-5 py-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-slate-500">{label}</p>
         {icon && <span className={cn('rounded-lg p-1.5', iconTone)}>{icon}</span>}
       </div>
-      <p className="mt-3 font-display text-[28px] leading-none font-semibold text-navy-900 tabular">{value}</p>
+      <p className="mt-3 text-[28px] leading-none font-bold text-navy-900 tabular">{value}</p>
       {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
     </div>
   )
@@ -311,7 +311,7 @@ export function Tabs<T extends string>({
   className?: string
 }) {
   return (
-    <div role="tablist" className={cn('inline-flex flex-wrap gap-1 rounded-xl bg-slate-900/[0.05] p-1', className)}>
+    <div role="tablist" className={cn('inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1', className)}>
       {items.map((it) => (
         <button
           key={it.value}
@@ -320,8 +320,8 @@ export function Tabs<T extends string>({
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
-            value === it.value ? 'bg-white text-navy-900 shadow-card' : 'text-slate-500 hover:text-slate-800',
+            'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-all',
+            value === it.value ? 'bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-black',
           )}
         >
           {it.label}
@@ -507,20 +507,20 @@ export function ConfirmDialog({
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn('overflow-x-auto', className)}>
-      <table className="w-full min-w-[640px] border-collapse text-left text-sm">{children}</table>
+      <table className="w-full min-w-[640px] border-collapse text-left text-sm [&_tbody_tr:nth-child(odd)]:bg-paper [&_tbody_tr:hover]:bg-muted">{children}</table>
     </div>
   )
 }
 export function Th({ children, className, ...props }: { children?: ReactNode; className?: string } & React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th className={cn('border-b border-line bg-paper px-4 py-3 text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase', className)} {...props}>
+    <th className={cn('border-b border-line bg-white px-3 py-4 text-sm font-bold text-black', className)} {...props}>
       {children}
     </th>
   )
 }
 export function Td({ children, className, ...props }: { children?: ReactNode; className?: string } & React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn('border-b border-line/70 px-4 py-3 align-middle', className)} {...props}>
+    <td className={cn('border-b border-line px-3 py-4 align-middle', className)} {...props}>
       {children}
     </td>
   )

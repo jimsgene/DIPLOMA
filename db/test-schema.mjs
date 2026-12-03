@@ -60,7 +60,7 @@ commit;`)
   process.exit(1)
 }
 const tables = await one(`select count(*)::int n from information_schema.tables where table_schema='public' and table_type='BASE TABLE'`)
-eq('33 хүснэгт үүссэн (schema 18 + 002: 5 + 003: 4 + 006: 2 + 008: 1 + 009: 3)', tables.n, 33)
+eq('36 хүснэгт үүссэн (schema 18 + 002: 5 + 003: 4 + 006: 2 + 008: 1 + 009: 3 + 010: 3)', tables.n, 36)
 
 // ------------------------------------------------------------------ seed
 const user = async (email, role, name, code = null) =>

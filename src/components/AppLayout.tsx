@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   CalendarRange,
   ClipboardList,
+  ListChecks,
   FileSignature,
   FolderKanban,
   GraduationCap,
@@ -43,6 +44,7 @@ interface NavGroup {
 
 const I = {
   dashboard: { to: '/', label: 'Нүүр', icon: LayoutDashboard, end: true },
+  tasks: { to: '/tasks', label: 'Ажлын самбар', icon: ListChecks },
   channel: { to: '/channel', label: 'Үндсэн суваг', icon: MessagesSquare },
   teachers: { to: '/teachers', label: 'Багш нар', icon: Contact },
   schedule: { to: '/schedule', label: 'Хуваарь, протокол', icon: CalendarClockIcon },
@@ -67,15 +69,23 @@ const NAV: Record<AppRole, NavGroup[]> = {
   ],
   reviewer: [{ items: [I.dashboard, I.channel, I.reviews, I.assignments] }],
   head: [
-    { items: [I.dashboard, I.channel] },
+    { items: [I.dashboard, I.tasks, I.channel] },
     { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
   secretary: [
-    { items: [I.dashboard, I.channel] },
+    { items: [I.dashboard, I.tasks, I.channel] },
     { title: 'Урсгал', items: [I.registrations, I.topics, I.projects, I.assignments, I.schedule] },
     { title: 'Дүн ба тохиргоо', items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
   ],
+}
+
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white', className)} aria-hidden>
+      <GraduationCap className="size-5" />
+    </span>
+  )
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
@@ -83,27 +93,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { signOut } = useAuth()
   const { meta } = useMeta()
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
-      <div className="pointer-events-none absolute -top-24 -left-20 size-72 rounded-full bg-brand-600/25 blur-3xl" aria-hidden />
-      <div className="relative flex items-center gap-3 px-5 pt-6 pb-5">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-          <GraduationCap className="size-5 text-accent-400" aria-hidden />
-        </span>
-        <div className="leading-tight">
-          <p className="font-display text-[14px] font-semibold text-white">Дипломын явц</p>
-          <p className="text-[12px] text-slate-400">СЭЗИС · МСМ-ийн тэнхим</p>
-        </div>
-      </div>
+    <div className="flex h-full flex-col">
       {meta?.year && (
-        <div className="relative mx-4 mb-3 flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2 text-[12px] text-slate-300 ring-1 ring-white/10">
-          <CalendarRange className="size-3.5 text-accent-400" aria-hidden />
+        <div className="mx-3 mt-4 mb-1 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-[13px] font-medium text-brand-700">
+          <CalendarRange className="size-4" aria-hidden />
           {cohortLabel(meta.year)}
         </div>
       )}
-      <nav className="relative flex-1 overflow-y-auto px-3 py-2" aria-label="Үндсэн цэс">
+      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Үндсэн цэс">
         {NAV[profile.role].map((g, gi) => (
-          <div key={gi} className={cn(gi > 0 && 'mt-5')}>
-            {g.title && <p className="mb-1.5 px-3 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">{g.title}</p>}
+          <div key={gi} className={cn(gi > 0 && 'mt-4 border-t border-line pt-4')}>
+            {g.title && <p className="mb-1 px-3 text-xs font-semibold text-slate-500">{g.title}</p>}
             <div className="space-y-0.5">
               {g.items.map((item) => (
                 <NavLink
@@ -113,15 +113,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors',
-                      isActive ? 'bg-white/[0.09] font-medium text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
+                      isActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-navy-800 hover:bg-paper',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive && <span className="absolute top-2 bottom-2 -left-3 w-1 rounded-r-full bg-accent-400" aria-hidden />}
-                      <item.icon className={cn('size-[18px]', isActive ? 'text-accent-400' : 'text-slate-500 group-hover:text-slate-300')} />
+                      <item.icon className={cn('size-[18px]', isActive ? 'text-brand-600' : 'text-slate-500')} />
                       {item.label}
                     </>
                   )}
@@ -131,25 +130,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="relative border-t border-white/10 p-3">
+      <div className="border-t border-line p-3">
         <NavLink
           to="/profile"
           onClick={onNavigate}
-          className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-2.5 py-2', isActive ? 'bg-white/[0.09]' : 'hover:bg-white/[0.05]')}
+          className={({ isActive }) => cn('flex items-center gap-3 rounded-lg px-2.5 py-2', isActive ? 'bg-brand-50' : 'hover:bg-paper')}
         >
           <PersonAvatar id={profile.id} name={profile.full_name} hasPhoto={profile.has_photo} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-[13px] font-medium text-white">{profile.full_name}</p>
-            <p className="truncate text-[11px] text-slate-400">
+            <p className="truncate text-sm font-semibold text-navy-900">{profile.full_name}</p>
+            <p className="truncate text-xs text-slate-500">
               {profile.acting_role && profile.base_role && profile.base_role !== profile.role ? `${ROLE_LABEL[profile.base_role]} · нарийн бичиг` : ROLE_LABEL[profile.role]}
             </p>
           </div>
-          <UserCircle className="size-4 text-slate-500" aria-hidden />
+          <UserCircle className="size-4 text-slate-400" aria-hidden />
         </NavLink>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-slate-400 hover:bg-white/[0.05] hover:text-white"
+          className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-navy-800 hover:bg-red-50 hover:text-red-700"
         >
           <LogOut className="size-4" aria-hidden />
           Гарах
@@ -213,13 +212,13 @@ function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex size-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-900/5"
+        className="relative flex size-9 items-center justify-center rounded-lg border border-control text-slate-600 transition-colors hover:bg-paper"
         aria-label={`Мэдэгдэл${data.unread ? `, ${data.unread} уншаагүй` : ''}`}
         aria-expanded={open}
       >
         <Bell className="size-[19px]" />
         {data.unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white ring-2 ring-surface">
+          <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
             {data.unread > 9 ? '9+' : data.unread}
           </span>
         )}
@@ -227,7 +226,7 @@ function NotificationBell() {
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-[min(380px,calc(100vw-2rem))] animate-rise overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
           <div className="flex items-center justify-between px-4 py-3">
-            <p className="font-display text-sm font-semibold text-navy-900">Мэдэгдэл</p>
+            <p className="text-sm font-bold text-navy-900">Мэдэгдэл</p>
             {data.unread > 0 && (
               <button type="button" onClick={() => void markAll()} className="text-xs font-medium text-brand-600 hover:underline">
                 Бүгдийг уншсан болгох
@@ -265,51 +264,58 @@ export function AppLayout() {
   const location = useLocation()
 
   return (
-    <div className="min-h-screen lg:pl-[264px]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] bg-navy-950 lg:block">
-        <SidebarContent />
-      </aside>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Цэс">
-          <div className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-rise bg-navy-950">
-            <button
-              type="button"
-              className="absolute top-6 right-3 z-10 rounded-lg p-1 text-slate-300 hover:text-white"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Цэс хаах"
-            >
-              <X className="size-5" />
-            </button>
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      )}
-
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line/70 bg-surface/85 px-4 backdrop-blur-md sm:px-8">
+    <div className="min-h-screen bg-white">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line bg-white px-4">
         <button
           type="button"
-          className="rounded-xl p-2 text-slate-600 hover:bg-slate-900/5 lg:hidden"
+          className="rounded-lg p-2 text-slate-600 hover:bg-paper lg:hidden"
           onClick={() => setMobileOpen(true)}
           aria-label="Цэс нээх"
         >
           <Menu className="size-5" />
         </button>
-        <Link to="/" className="font-display text-sm font-semibold text-navy-900 lg:hidden">
-          Дипломын явц
+        <Link to="/" className="flex items-center gap-2.5">
+          <BrandMark />
+          <span className="leading-tight">
+            <span className="block text-base font-bold text-black">Дипломын явц</span>
+            <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · МСМ-ийн тэнхим</span>
+          </span>
         </Link>
         <div className="ml-auto flex items-center gap-2">
           <NotificationBell />
-          <Link to="/profile" className="hidden items-center gap-2.5 rounded-xl py-1 pr-3 pl-1 hover:bg-slate-900/5 sm:flex">
+          <Link to="/profile" className="hidden items-center gap-2 rounded-lg py-1 pr-3 pl-1 hover:bg-paper sm:flex">
             <PersonAvatar id={profile.id} name={profile.full_name} hasPhoto={profile.has_photo} size="sm" />
-            <span className="text-[13px] font-medium text-slate-700">{profile.full_name}</span>
+            <span className="text-sm font-medium text-navy-900">{profile.full_name}</span>
           </Link>
         </div>
       </header>
 
-      <main key={location.pathname} className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 lg:py-10">
-        <Outlet />
+      <aside className="fixed top-[60px] bottom-0 left-0 z-20 hidden w-[260px] border-r border-line bg-white lg:block">
+        <SidebarContent />
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Цэс">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 animate-rise border-r border-line bg-white">
+            <div className="flex h-[60px] items-center gap-2.5 border-b border-line px-4">
+              <BrandMark />
+              <span className="text-base font-bold text-black">Дипломын явц</span>
+              <button type="button" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-paper" onClick={() => setMobileOpen(false)} aria-label="Цэс хаах">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="h-[calc(100%-60px)]">
+              <SidebarContent onNavigate={() => setMobileOpen(false)} />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <main key={location.pathname} className="pt-[60px] lg:pl-[260px]">
+        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

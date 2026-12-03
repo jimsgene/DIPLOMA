@@ -5,7 +5,7 @@ export const ROLES = ['student', 'advisor', 'head', 'reviewer', 'secretary'] as 
 export const USER_COLUMNS =
   'id, email, full_name, role, student_code, phone, position, organization, degree, office, (photo_key is not null) as has_photo, is_active, created_at, updated_at'
 
-const email = z
+export const email = z
   .string({ error: 'Имэйл хаягаа оруулна уу.' })
   .trim()
   .toLowerCase()

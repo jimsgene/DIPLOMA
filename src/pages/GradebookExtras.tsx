@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, BarChart3, ClipboardCheck, RotateCcw, Sparkles } from 'lucide-react'
 import { ColumnChart, HBarChart, Legend, ScatterChart, SERIES, StackedBar } from '@/components/charts'
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, Select, Table, Td, Th } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, ErrorState, Field, LoadingState, Select, Table, Td, Textarea, Th } from '@/components/ui'
 import { useProfile } from '@/auth/AuthProvider'
 import { useToast } from '@/components/toast'
 import { errorMessage } from '@/lib/utils'
-import { api } from '@/lib/http'
+import { api, fetchFileUrl } from '@/lib/http'
 import { timeAgo, useMeta } from '@/lib/meta'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore } from '@/lib/utils'
@@ -161,6 +161,7 @@ interface StatsData {
   progress: { project_id: number; title: string; members: string; advisor_name: string | null; earned: number | null; graded_max: number | null }[]
   evaluators: { evaluator_name: string; evaluation_count: number; avg_percent: number | null }[]
   ai_vs_teacher: { project_id: number; title: string; milestone_name: string; ai_percent: number; teacher_percent: number }[]
+  grades?: { letters: { letter: string; n: number }[]; graded: number; success_pct: number | null; quality_pct: number | null }
 }
 
 const GRADES = [
@@ -172,6 +173,7 @@ const GRADES = [
 ]
 
 export function StatsDashboard() {
+  const { meta } = useMeta()
   const { data, loading, error, reload } = useAsync(() => api<StatsData>('/gradebook/stats'), [])
   if (loading && !data) return <LoadingState />
   if (error || !data) return <ErrorState error={error} onRetry={reload} />
@@ -190,6 +192,14 @@ export function StatsDashboard() {
   const aiAvg = data.ai_vs_teacher.length ? data.ai_vs_teacher.reduce((s, r) => s + r.ai_percent, 0) / data.ai_vs_teacher.length : null
   const gap = data.ai_vs_teacher.length ? data.ai_vs_teacher.reduce((s, r) => s + (r.teacher_percent - r.ai_percent), 0) / data.ai_vs_teacher.length : null
 
+  const finalGraded = data.grades?.graded ?? 0
+  const scale = meta?.year?.letter_scale ?? []
+  const letterRows = scale.map((st, i) => {
+    const n = data.grades?.letters.find((l) => l.letter === st.letter)?.n ?? 0
+    const upper = i === 0 ? 100 : scale[i - 1].min - 1
+    return { label: st.letter, value: n, hint: `${st.letter} (${st.min}–${upper}): ${n} оюутан` }
+  })
+
   if (!data.progress.length && !totalSubmitted) {
     return (
       <Card>
@@ -200,9 +210,15 @@ export function StatsDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn('grid gap-4 sm:grid-cols-2', finalGraded ? 'lg:grid-cols-3' : 'lg:grid-cols-4')}>
         {[
           { l: 'Дундаж гүйцэтгэл', v: avgPct === null ? '—' : `${avgPct.toFixed(1)}%`, h: `${graded.length} төсөл, дүгнэгдсэн үе шатаар` },
+          ...(finalGraded
+            ? [
+                { l: 'Амжилт', v: `${formatScore(data.grades!.success_pct)}%`, h: `A–D үнэлгээтэй, ${finalGraded} оюутны эцсийн дүнгээр` },
+                { l: 'Чанар', v: `${formatScore(data.grades!.quality_pct)}%`, h: 'A, B үнэлгээтэй оюутны хувь' },
+              ]
+            : []),
           { l: 'Илгээсэн материал', v: totalSubmitted, h: totalExpected ? `нээгдсэн үзлэгүүдээр ${totalSubmitted}/${totalExpected}` : 'үзлэг бүрийн сүүлийн хувилбар' },
           { l: 'AI нийцлийн дундаж', v: aiAvg === null ? '—' : `${aiAvg.toFixed(1)}%`, h: 'үнэлгээтэй илгээмжээр' },
           { l: 'Багш − AI зөрүү', v: gap === null ? '—' : `${gap > 0 ? '+' : ''}${gap.toFixed(1)}`, h: 'хувийн нэгжээр; эерэг бол багш өндөр үнэлсэн' },
@@ -237,10 +253,21 @@ export function StatsDashboard() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader eyebrow="Тархалт" title="Гүйцэтгэлийн үнэлгээ" description="Одоогоор дүгнэгдсэн үе шатуудын онооны хувиар (A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60)." />
-          <CardBody>
-            <ColumnChart rows={dist} />
-          </CardBody>
+          {finalGraded > 0 ? (
+            <>
+              <CardHeader eyebrow="Тархалт" title="Үсгэн дүн" description={`Бүх үе шат бүрэн дүгнэгдсэн ${finalGraded} оюутны эцсийн дүн, тэнхимийн ${scale.length} шатлалаар.`} />
+              <CardBody>
+                <ColumnChart rows={letterRows} />
+              </CardBody>
+            </>
+          ) : (
+            <>
+              <CardHeader eyebrow="Тархалт" title="Гүйцэтгэлийн үнэлгээ" description="Эцсийн дүн гараагүй тул одоогоор дүгнэгдсэн үе шатуудын онооны хувиар (A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60)." />
+              <CardBody>
+                <ColumnChart rows={dist} />
+              </CardBody>
+            </>
+          )}
         </Card>
       </div>
 
@@ -355,20 +382,42 @@ export function StatsDashboard() {
 }
 
 // ------------------------------------------------------------------ Дүн тулгах, батлах (нарийн бичгийн ажил 18–19, BPMN алхам 12)
-export function GradeApproval({ onExport, exporting }: { onExport: () => void; exporting: boolean }) {
+export function GradeApproval({ onExport, exporting, onChange }: { onExport: () => void; exporting: boolean; onChange?: () => void }) {
   const me = useProfile()
   const toast = useToast()
   const { meta, reload } = useMeta()
   const [busy, setBusy] = useState<string | null>(null)
+  const [reopen, setReopen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const y = meta?.year
   if (!y) return null
   const isHead = me.role === 'head' || me.base_role === 'head'
-  async function act(path: 'check' | 'approve' | 'reopen', msg: string) {
+  const approved = y.grades_status === 'approved'
+  async function act(path: 'check' | 'approve' | 'reopen', msg: string, body?: unknown) {
     setBusy(path)
     try {
-      await api(`/gradebook/${path}`, { method: 'POST' })
+      await api(`/gradebook/${path}`, { method: 'POST', body })
       toast.success(msg)
       await reload()
+      onChange?.()
+      return true
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+  async function downloadCsv() {
+    setBusy('csv')
+    try {
+      const { url } = await fetchFileUrl('/gradebook/registrar.csv')
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `Дипломын дүн ${y?.name ?? ''} (сургалтын алба).csv`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -405,14 +454,25 @@ export function GradeApproval({ onExport, exporting }: { onExport: () => void; e
             </Button>
           )}
           {y.grades_status !== 'open' && isHead && (
-            <Button size="sm" variant="ghost" onClick={() => void act('reopen', 'Дүнг засварт нээлээ.')} loading={busy === 'reopen'} icon={<RotateCcw className="size-4" />}>
+            <Button size="sm" variant="ghost" onClick={() => setReopen(true)} loading={busy === 'reopen'} icon={<RotateCcw className="size-4" />}>
               Засварт нээх
             </Button>
           )}
-          <Button size="sm" variant="secondary" onClick={onExport} loading={exporting}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onExport}
+            loading={exporting}
+            disabled={!approved}
+            title={approved ? 'Өдөр системд импортлох XLSX' : 'Дүнг эрхлэгч батласны дараа гаргана'}
+          >
             Сургалтын албанд (.xlsx)
           </Button>
+          <Button size="sm" variant="secondary" onClick={() => void downloadCsv()} loading={busy === 'csv'} disabled={!approved} title={approved ? 'Өдөр системд импортлох CSV' : 'Дүнг эрхлэгч батласны дараа гаргана'}>
+            CSV
+          </Button>
         </div>
+        {!approved && <p className="w-full text-xs text-slate-500">Сургалтын албаны файлыг дүн батлагдсаны дараа гаргана. Батлагдсан дүнд хамаарах үнэлгээ, шүүмж, тохируулга түгжигдэнэ.</p>}
         {(y.grades_checked_at || y.grades_approved_at) && (
           <p className="w-full text-xs text-slate-500">
             {y.grades_checked_at && `Тулгасан: ${y.grades_checked_by_name ?? ''}, ${timeAgo(y.grades_checked_at)}. `}
@@ -420,21 +480,128 @@ export function GradeApproval({ onExport, exporting }: { onExport: () => void; e
           </p>
         )}
       </div>
+      <Dialog
+        open={reopen}
+        onClose={() => setReopen(false)}
+        title="Дүнг засварт нээх"
+        description="Батлагдсан дүнгийн түгжээ тайлагдана. Шалтгаан аудитад бүртгэгдэж, нарийн бичигт мэдэгдэл очно."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setReopen(false)} disabled={busy === 'reopen'}>
+              Болих
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy === 'reopen'}
+              onClick={async () => {
+                if (reason.trim().length < 5) {
+                  setReasonError('Шалтгааныг бичнэ үү (5-аас дээш тэмдэгт).')
+                  return
+                }
+                if (await act('reopen', 'Дүнг засварт нээлээ.', { reason: reason.trim() })) {
+                  setReopen(false)
+                  setReason('')
+                  setReasonError(null)
+                }
+              }}
+            >
+              Засварт нээх
+            </Button>
+          </>
+        }
+      >
+        <Field label="Шалтгаан" required error={reasonError ?? undefined}>
+          {(id) => <Textarea id={id} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Жишээ: III үзлэгийн оноо буруу орсон…" />}
+        </Field>
+      </Dialog>
     </Card>
   )
 }
 
 // ------------------------------------------------------------------ Багш нарын ачаалал (нарийн бичгийн ажил 20: цагийн тооцоо)
+const CREDIT_LABEL: Record<string, string> = {
+  topic_discussion: 'Сэдэв хэлэлцүүлэг',
+  inspection: 'Явцын үзлэг',
+  pre_defense: 'Урьдчилсан хамгаалалт',
+  final_committee: 'Жинхэнэ хамгаалалт',
+  review: 'Шүүмж',
+  chair: 'Комиссын дарга',
+  secretary: 'Нарийн бичиг',
+  advisor: 'Удирдсан оюутан',
+}
+
 interface Workload {
   milestones: { id: number; name: string }[]
-  teachers: { teacher_id: number; full_name: string; position: string | null; advised: number; reviews: number; stages: Record<string, { evaluations: number; committee: boolean }>; total: number }[]
+  rates: Record<string, number>
+  teachers: {
+    teacher_id: number
+    full_name: string
+    position: string | null
+    advised: number
+    reviews: number
+    stages: Record<string, { evaluations: number; committee: boolean }>
+    total: number
+    credits: Record<string, { count: number; credit: number }>
+    credit_total: number
+  }[]
 }
 
 export function WorkloadView() {
   const { data, loading, error, reload } = useAsync(() => api<Workload>('/gradebook/workload'), [])
   if (loading && !data) return <LoadingState />
   if (error || !data) return <ErrorState error={error} onRetry={reload} />
+  const keys = Object.keys(CREDIT_LABEL)
+  const teachers = [...data.teachers].sort((a, b) => b.credit_total - a.credit_total || a.full_name.localeCompare(b.full_name, 'mn'))
   return (
+    <>
+    <Card className="mb-6 overflow-hidden">
+      <div className="p-4">
+        <p className="text-[13px] font-semibold text-slate-900">Цагийн тооцоо (кредит)</p>
+        <p className="text-xs text-slate-500">
+          Оролцооны бүртгэлээс автоматаар: тоо × хувь. Хувийг «Үзлэгийн тохиргоо» → «Дүнгийн тохиргоо»-д өөрчилнө. Нүдэнд: кредит (тоо).
+        </p>
+      </div>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Багш</Th>
+            {keys.map((k) => (
+              <Th key={k} className="text-center whitespace-nowrap">
+                {CREDIT_LABEL[k]}
+                <span className="block text-[10px] font-normal tracking-normal text-slate-400 normal-case">× {formatScore(data.rates?.[k] ?? 0)}</span>
+              </Th>
+            ))}
+            <Th className="text-right">Нийт кредит</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {teachers.map((t) => (
+            <tr key={t.teacher_id} className="hover:bg-paper/60">
+              <Td>
+                <p className="text-[13px] font-medium text-slate-900">{t.full_name}</p>
+                <p className="text-[11px] text-slate-400">{t.position}</p>
+              </Td>
+              {keys.map((k) => {
+                const c = t.credits?.[k]
+                return (
+                  <Td key={k} className="text-center tabular">
+                    {c && c.count > 0 ? (
+                      <>
+                        <span className="text-[13px] font-medium text-slate-800">{formatScore(c.credit)}</span>
+                        <span className="ml-1 text-[11px] text-slate-400">({c.count})</span>
+                      </>
+                    ) : (
+                      <span className="text-slate-300">—</span>
+                    )}
+                  </Td>
+                )
+              })}
+              <Td className="text-right font-display font-semibold text-navy-900 tabular">{formatScore(t.credit_total)}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Card>
     <Card className="overflow-hidden">
       <div className="p-4">
         <p className="text-[13px] font-semibold text-slate-900">Багш бүрийн оролцоо</p>
@@ -478,5 +645,6 @@ export function WorkloadView() {
         </tbody>
       </Table>
     </Card>
+    </>
   )
 }

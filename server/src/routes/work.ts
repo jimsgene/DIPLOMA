@@ -22,7 +22,7 @@ const evaluationSchema = z.object({
     .array(
       z.object({
         criterion_id: z.number().int().positive(),
-        score: z.number({ error: 'Оноо тоо байна.' }).min(0, { error: 'Оноо 0-ээс багагүй.' }),
+        score: z.number({ error: 'Оноо тоо байна.' }).min(0, { error: 'Оноо 0-ээс багагүй.' }).multipleOf(0.5, { error: 'Оноо 0.5-ын алхамтай (жишээ: 7 эсвэл 7.5).' }),
         comment: z.string().trim().max(2000).default(''),
       }),
     )

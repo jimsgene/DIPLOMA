@@ -249,3 +249,50 @@ export function MyScheduleCard() {
     </Card>
   )
 }
+
+interface Readiness {
+  final_submitted: boolean
+  review_submitted: boolean
+  reference_done: boolean
+  plagiarism_checked: boolean
+  similarity_pct: number | null
+  ready: boolean
+}
+
+/** FR-BEL-01, 02: жинхэнэ хамгаалалтын бэлтгэлийн нөхцөл — оюутан, удирдагч, нарийн бичигт ижил харагдана */
+export function ReadinessCard({ project }: { project: Project }) {
+  const { data } = useAsync(() => api<{ readiness: Readiness | null }>(`/projects/${project.id}/readiness`).then((r) => r.readiness), [project.id])
+  if (!data) return null
+  const items = [
+    { ok: data.final_submitted, label: 'Эцсийн хувилбар илгээсэн', who: 'Оюутан' },
+    { ok: data.review_submitted, label: 'Шүүмж ирсэн', who: 'Шүүмжлэгч' },
+    { ok: data.reference_done, label: 'Удирдагчийн тодорхойлолт', who: 'Удирдагч' },
+    {
+      ok: data.plagiarism_checked,
+      label: data.plagiarism_checked ? `Хуулбарлалтын шалгалт · ${data.similarity_pct}%` : 'Хуулбарлалтын шалгалт (Turnitin)',
+      who: 'Нарийн бичиг',
+    },
+  ]
+  return (
+    <Card>
+      <CardHeader
+        eyebrow="Жинхэнэ хамгаалалт"
+        title="Бэлтгэлийн жагсаалт"
+        actions={<Badge tone={data.ready ? 'green' : 'amber'}>{data.ready ? 'Бэлэн' : `${items.filter((i) => i.ok).length}/${items.length}`}</Badge>}
+      />
+      <CardBody>
+        <ul className="space-y-2">
+          {items.map((i) => (
+            <li key={i.label} className="flex items-center gap-2.5 text-[13.5px]">
+              <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', i.ok ? 'bg-emerald-600 text-white' : 'bg-paper ring-1 ring-line')}>
+                {i.ok && <Check className="size-3" aria-hidden />}
+              </span>
+              <span className={cn('flex-1', i.ok ? 'text-slate-800' : 'text-slate-600')}>{i.label}</span>
+              {!i.ok && <span className="text-[11px] text-slate-400">{i.who}</span>}
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  )
+}

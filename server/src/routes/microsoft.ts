@@ -23,7 +23,7 @@ export function microsoftRouter(db: Database, config: Config, ms: MicrosoftAuth 
   const fail = (res: Response, code: MicrosoftLoginError) => res.redirect(302, `${config.appUrl}/login#ms_error=${code}`)
 
   r.get('/providers', (_req, res) => {
-    res.json({ microsoft: Boolean(ms && config.microsoft) })
+    res.json({ microsoft: Boolean(ms && config.microsoft), password_reset: config.mail.provider !== 'none' })
   })
 
   r.get('/microsoft/start', async (_req, res) => {

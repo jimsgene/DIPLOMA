@@ -5,7 +5,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import type { Config } from './config.ts'
 import type { Database } from './db/index.ts'
-import { createLoginLimiter, type LoginLimiter } from './auth/loginLimiter.ts'
+import { createDbLoginLimiter, type LoginLimiter } from './auth/loginLimiter.ts'
 import { errorHandler, notFoundHandler } from './lib/errors.ts'
 import { authRouter } from './routes/auth.ts'
 import { usersRouter } from './routes/users.ts'
@@ -16,6 +16,7 @@ import { adminRouter } from './routes/admin.ts'
 import { channelRouter } from './routes/channel.ts'
 import { reportsRouter } from './routes/reports.ts'
 import { processRouter } from './routes/process.ts'
+import { secretaryRouter } from './routes/secretary.ts'
 import { createAiQueue, type AiQueue } from './ai/analyze.ts'
 import { microsoftRouter } from './routes/microsoft.ts'
 import { createMicrosoftAuth, type MicrosoftAuth } from './lib/m365.ts'
@@ -29,7 +30,7 @@ export interface AppDeps {
   microsoft?: MicrosoftAuth | null
 }
 
-export function createApp({ db, config, limiter = createLoginLimiter(), ai = createAiQueue(db, config), microsoft = createMicrosoftAuth(config) }: AppDeps) {
+export function createApp({ db, config, limiter = createDbLoginLimiter(db), ai = createAiQueue(db, config), microsoft = createMicrosoftAuth(config) }: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -56,6 +57,7 @@ export function createApp({ db, config, limiter = createLoginLimiter(), ai = cre
   app.use('/api', channelRouter(db, config))
   app.use('/api', reportsRouter(db, config))
   app.use('/api', processRouter(db, config))
+  app.use('/api', secretaryRouter(db, config))
 
   // Cloud-д нэг сервер: бэлэн frontend (npm run build → dist/)-ийг энэ API өөрөө дамжуулна
   if (config.webDir && existsSync(join(config.webDir, 'index.html'))) {

@@ -33,21 +33,18 @@ function Hero({ title, children, aside }: { title: string; children?: React.Reac
   const profile = useProfile()
   const { meta } = useMeta()
   return (
-    <section className="relative mb-8 animate-rise overflow-hidden rounded-3xl bg-navy-950 px-6 py-8 text-white sm:px-10 sm:py-10">
-      <div className="bg-grid absolute inset-0 [mask-image:radial-gradient(ellipse_at_85%_20%,black,transparent_70%)]" aria-hidden />
-      <div className="absolute -top-28 -right-20 size-80 rounded-full bg-brand-600/35 blur-3xl" aria-hidden />
-      <div className="absolute -bottom-32 left-1/3 size-72 rounded-full bg-ai-500/20 blur-3xl" aria-hidden />
-      <div className="relative flex flex-wrap items-end justify-between gap-8">
+    <section className="mb-6 animate-rise rounded-lg bg-muted px-5 py-6 sm:px-7">
+      <div className="flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-2xl">
-          <p className="text-[13px] text-slate-400">
+          <p className="text-[13px] font-medium text-slate-500">
             {formatLongDate()} · {ROLE_LABEL[profile.role]}
             {meta?.year ? ` · ${cohortLabel(meta.year)}` : ''}
           </p>
-          <h1 className="mt-3 font-display text-[28px] leading-tight font-semibold sm:text-[34px]">
-            {greeting()}, <span className="text-accent-400">{profile.full_name.split(/[\s.]+/).filter(Boolean).slice(-1)[0]}</span>
+          <h1 className="mt-2 text-[22px] leading-tight font-bold text-black sm:text-[26px]">
+            {greeting()}, <span className="text-brand-700">{profile.full_name.split(/[\s.]+/).filter(Boolean).slice(-1)[0]}</span>
           </h1>
-          <p className="mt-2 text-[15px] text-slate-300">{title}</p>
-          {children && <div className="mt-6">{children}</div>}
+          <p className="mt-1.5 text-sm font-semibold text-slate-500 sm:text-[15px]">{title}</p>
+          {children && <div className="mt-5">{children}</div>}
         </div>
         {aside}
       </div>
@@ -87,11 +84,10 @@ function StudentDashboard() {
               size={120}
               stroke={10}
               tone="brand"
-              className="[&_circle:first-child]:text-white/10"
               label={
                 <>
                   <span className="font-display text-3xl font-semibold tabular">{formatScore(p.total_points ?? 0)}</span>
-                  <span className="mt-1 text-[11px] text-slate-400">/ 100 оноо</span>
+                  <span className="mt-1 text-[11px] text-slate-500">/ 100 оноо</span>
                 </>
               }
             />
@@ -101,18 +97,18 @@ function StudentDashboard() {
         {next ? (
           <Link
             to={p ? `/work/${p.id}/${next.id}` : '/assignments'}
-            className="group inline-flex items-center gap-4 rounded-2xl bg-white/[0.08] py-3 pr-5 pl-3 ring-1 ring-white/15 backdrop-blur transition hover:bg-white/[0.12]"
+            className="group inline-flex items-center gap-4 rounded-lg border border-line bg-white py-2.5 pr-5 pl-2.5 transition-colors hover:border-brand-300"
           >
-            <span className="flex size-11 items-center justify-center rounded-xl bg-accent-400 text-navy-950">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-brand-600 text-white">
               <FileUp className="size-5" />
             </span>
             <span>
-              <span className="block text-[11px] tracking-[0.14em] text-slate-400 uppercase">Дараагийн даалгавар</span>
-              <span className="block font-medium">
-                {next.name} · <span className={cn((daysUntil(next.due_date) ?? 9) <= 3 ? 'text-accent-400' : 'text-slate-300')}>{dueLabel(next.due_date)}</span>
+              <span className="block text-xs text-slate-500">Дараагийн даалгавар</span>
+              <span className="block font-semibold text-navy-900">
+                {next.name} · <span className={cn((daysUntil(next.due_date) ?? 9) <= 3 ? 'text-accent-600' : 'font-medium text-slate-500')}>{dueLabel(next.due_date)}</span>
               </span>
             </span>
-            <ArrowRight className="size-4 text-slate-400 transition group-hover:translate-x-0.5" />
+            <ArrowRight className="size-4 text-brand-600 transition group-hover:translate-x-0.5" />
           </Link>
         ) : (
           p && <Badge tone={PROJECT_STATUS[p.status].tone} dot>{PROJECT_STATUS[p.status].label}</Badge>
@@ -192,11 +188,11 @@ function StaffDashboard() {
     <>
       <Hero title={d.to_grade ? `Танд үнэлэх ${d.to_grade} материал хүлээгдэж байна.` : 'Одоогоор үнэлэх шинэ материал алга.'}>
         <div className="flex flex-wrap gap-2">
-          <Link to="/assignments" className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent-400 px-5 text-sm font-semibold text-navy-950 hover:bg-accent-500">
+          <Link to="/assignments" className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-[18px] text-sm font-semibold text-white hover:bg-brand-700">
             <ClipboardCheck className="size-4" /> Үнэлгээ рүү
           </Link>
           {me.role !== 'reviewer' && (
-            <Link to="/topics" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-5 text-sm font-medium text-white ring-1 ring-white/15 hover:bg-white/15">
+            <Link to="/topics" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-[18px] text-sm font-semibold text-navy-900 ring-1 ring-control ring-inset hover:bg-paper">
               <Lightbulb className="size-4" /> Сэдэв санал болгох
             </Link>
           )}
@@ -289,9 +285,9 @@ function ManagerDashboard() {
             ['Нээлттэй сэдэв', c.topics_open],
             ['Батлагдсан', c.projects_approved],
           ].map(([l, v]) => (
-            <div key={l} className="rounded-2xl bg-white/[0.07] px-4 py-3 ring-1 ring-white/10">
-              <p className="font-display text-2xl font-semibold tabular">{v}</p>
-              <p className="text-xs text-slate-400">{l}</p>
+            <div key={l} className="rounded-lg border border-line bg-white px-4 py-3">
+              <p className="text-2xl font-bold text-black tabular">{v}</p>
+              <p className="text-xs text-slate-500">{l}</p>
             </div>
           ))}
         </div>

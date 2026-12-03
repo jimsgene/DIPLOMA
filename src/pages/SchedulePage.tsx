@@ -134,7 +134,7 @@ function ExternalScoreDialog({ row, milestoneId, onClose }: { row: ScheduleRow |
             <Input
               id={`ext-${c.id}`}
               type="number"
-              step={0.25}
+              step={0.5}
               min={0}
               max={c.max_score}
               value={scores[c.id] ?? ''}
@@ -152,15 +152,19 @@ function ExternalScoreDialog({ row, milestoneId, onClose }: { row: ScheduleRow |
 
 function PreDefenseDecision({ row, onDone }: { row: ScheduleRow; onDone: () => void }) {
   const toast = useToast()
-  const [failing, setFailing] = useState(false)
+  const [choice, setChoice] = useState<'passed' | 'failed' | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const s = row.suggestion
+  // Санал бүрэн өгөгдөл дээр гарсан бөгөөд шийдвэр түүнээс өөр бол тайлбар заавал (AC-14)
+  const needsNote = (r: 'passed' | 'failed') => r === 'failed' || (s?.complete === true && s.suggestion !== r)
   async function decide(result: 'passed' | 'failed' | null) {
     setBusy(true)
     try {
-      await api(`/projects/${row.project_id}/pre-defense`, { method: 'POST', body: { result, note: note || undefined } })
+      await api(`/projects/${row.project_id}/pre-defense`, { method: 'POST', body: { result, note: note.trim() || undefined } })
       toast.success(result === 'passed' ? 'Тэнцсэн гэж тэмдэглэлээ.' : result === 'failed' ? 'Тэнцээгүй: төгсөлт хойшилсон.' : 'Шийдвэрийг цуцаллаа.')
-      setFailing(false)
+      setChoice(null)
+      setNote('')
       onDone()
     } catch (e) {
       toast.error(errorMessage(e))
@@ -168,12 +172,21 @@ function PreDefenseDecision({ row, onDone }: { row: ScheduleRow; onDone: () => v
       setBusy(false)
     }
   }
+  const hint = s && (
+    <span
+      className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular', s.suggestion === 'passed' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700')}
+      title={`Систем санал: I–III үзлэг ба урьдчилсан хамгаалалтын оноо ${formatScore(s.u)}/${formatScore(s.w)} = ${Math.round(s.p * 100)}% (босго ${Math.round(s.threshold * 100)}%)${s.complete ? '' : '. Зарим үе шатны үнэлгээ дутуу тул урьдчилсан тооцоо.'}`}
+    >
+      Санал: {s.suggestion === 'passed' ? 'тэнцэнэ' : 'тэнцэхгүй'} · {Math.round(s.p * 100)}%{!s.complete && ' *'}
+    </span>
+  )
   if (row.pre_defense_result) {
     return (
       <div className="flex items-center gap-2">
         <Badge tone={row.pre_defense_result === 'passed' ? 'green' : 'red'} dot>
           {row.pre_defense_result === 'passed' ? 'Тэнцсэн' : 'Тэнцээгүй'}
         </Badge>
+        {hint}
         <button type="button" className="text-xs text-slate-400 hover:text-slate-700" onClick={() => void decide(null)} disabled={busy}>
           цуцлах
         </button>
@@ -182,28 +195,44 @@ function PreDefenseDecision({ row, onDone }: { row: ScheduleRow; onDone: () => v
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Button size="sm" variant="secondary" onClick={() => void decide('passed')} loading={busy && !failing} icon={<CheckCircle2 className="size-3.5 text-emerald-600" />}>
+      {hint}
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => (needsNote('passed') ? setChoice('passed') : void decide('passed'))}
+        loading={busy && choice === null}
+        icon={<CheckCircle2 className="size-3.5 text-emerald-600" />}
+      >
         Тэнцсэн
       </Button>
-      <Button size="sm" variant="secondary" onClick={() => setFailing(true)} icon={<XCircle className="size-3.5 text-red-600" />}>
+      <Button size="sm" variant="secondary" onClick={() => setChoice('failed')} icon={<XCircle className="size-3.5 text-red-600" />}>
         Тэнцээгүй
       </Button>
       <Dialog
-        open={failing}
-        onClose={() => setFailing(false)}
-        title="Урьдчилсан хамгаалалтад тэнцээгүй"
-        description="Оюутны төгсөлт хойшилж, жинхэнэ хамгаалалтад материал илгээх, үнэлэх боломжгүй болно."
+        open={choice !== null}
+        onClose={() => setChoice(null)}
+        title={choice === 'failed' ? 'Урьдчилсан хамгаалалтад тэнцээгүй' : 'Системийн саналаас өөр шийдвэр'}
+        description={
+          choice === 'failed'
+            ? 'Оюутны төгсөлт хойшилж, жинхэнэ хамгаалалтад материал илгээх, үнэлэх боломжгүй болно.'
+            : 'Систем онооны хувиар «тэнцэхгүй» гэж санал болгосон. Тэнцүүлэх бол шалтгааныг бичнэ; санал, шийдвэр хоёул аудитад хадгалагдана.'
+        }
         footer={
           <>
-            <Button variant="secondary" onClick={() => setFailing(false)}>
+            <Button variant="secondary" onClick={() => setChoice(null)}>
               Болих
             </Button>
-            <Button variant="danger" onClick={() => void decide('failed')} loading={busy} disabled={!note.trim()}>
-              Тэнцээгүй гэж тэмдэглэх
+            <Button variant={choice === 'failed' ? 'danger' : 'success'} onClick={() => choice && void decide(choice)} loading={busy} disabled={!note.trim()}>
+              {choice === 'failed' ? 'Тэнцээгүй гэж тэмдэглэх' : 'Тэнцсэн гэж тэмдэглэх'}
             </Button>
           </>
         }
       >
+        {s && (
+          <p className="mb-3 text-sm text-slate-600">
+            Онооны хувь {Math.round(s.p * 100)}% (босго {Math.round(s.threshold * 100)}%) — систем «{s.suggestion === 'passed' ? 'тэнцэнэ' : 'тэнцэхгүй'}» гэж санал болгож байна.
+          </p>
+        )}
         <Field label="Шалтгаан" required>
           {(id) => <Textarea id={id} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>

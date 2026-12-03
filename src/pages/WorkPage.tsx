@@ -118,7 +118,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-center gap-4 bg-navy-900 px-5 py-4 text-white">
+      <div className="flex items-center gap-4 border-b border-line bg-muted px-5 py-4">
         <ScoreRing
           value={total}
           max={max || 1}
@@ -126,12 +126,11 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
           stroke={6}
           tone="brand"
           label={<span className="font-display text-sm font-semibold tabular">{formatScore(total)}</span>}
-          className="[&_circle:first-child]:text-white/15"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase">Миний үнэлгээ</p>
-          <p className="font-display text-lg font-semibold">
-            {formatScore(total)} <span className="text-sm text-slate-400">/ {formatScore(max)}</span>
+          <p className="text-xs font-medium text-slate-500">Миний үнэлгээ</p>
+          <p className="text-lg font-bold text-black">
+            {formatScore(total)} <span className="text-sm font-medium text-slate-500">/ {formatScore(max)}</span>
           </p>
         </div>
         {mine && <Badge tone={mine.status === 'submitted' ? 'green' : 'amber'}>{mine.status === 'submitted' ? 'Илгээсэн' : 'Ноорог'}</Badge>}
@@ -149,7 +148,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
         <div className="space-y-3">
           {data.criteria.map((c, i) => {
             const v = scores[c.id]
-            const bad = v !== '' && (Number(v) < 0 || Number(v) > c.max_score || Number.isNaN(Number(v)))
+            const bad = v !== '' && (Number(v) < 0 || Number(v) > c.max_score || Number.isNaN(Number(v)) || Math.round(Number(v) * 2) !== Number(v) * 2)
             return (
               <div key={c.id} className="rounded-xl border border-line p-3">
                 <div className="flex items-start gap-3">
@@ -162,7 +161,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
                       id={`crit-${c.id}`}
                       type="number"
                       inputMode="decimal"
-                      step={0.25}
+                      step={0.5}
                       min={0}
                       max={c.max_score}
                       value={v}
@@ -179,7 +178,7 @@ function Rubric({ data, onSaved }: { data: WorkPageData; onSaved: () => void }) 
                 </div>
                 <div className="mt-2.5 flex gap-1 pl-9">
                   {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-                    const val = Math.round(c.max_score * f * 4) / 4
+                    const val = Math.floor(c.max_score * f * 2) / 2
                     return (
                       <button
                         key={f}

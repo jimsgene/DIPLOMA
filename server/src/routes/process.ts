@@ -41,6 +41,70 @@ async function isMember(q: Queryable, projectId: number, userId: number) {
 
 const isAdvisorOrManager = (req: Request, advisorId: number | null) => isManager(req.user!.role) || advisorId === req.user!.id
 
+/** A-4: урьдчилсан дүн U = I+II+III+урьдчилсан, p = U / ΣW; p ≥ θ бол «оруулах» санал. Квор хангаагүй үе шат U-д орохгүй. */
+export async function preDefenseSuggestion(q: Queryable, projectId: number) {
+  const { rows } = await q.query<{ u: number | null; w: number | null; complete: boolean; threshold: number }>(
+    `select sum(v.points) filter (where v.status = 'ok') as u,
+            sum(v.max_score) as w,
+            bool_and(v.status = 'ok') as complete,
+            y.admit_threshold as threshold
+       from v_milestone_scores v join projects p on p.id = v.project_id join academic_years y on y.id = p.academic_year_id
+      where v.project_id = $1 and v.code in ('insp1', 'insp2', 'insp3', 'pre_defense')
+      group by y.admit_threshold`,
+    [projectId],
+  )
+  const r = rows[0]
+  if (!r || !r.w) return null
+  const u = Number(r.u ?? 0)
+  const p = u / Number(r.w)
+  return {
+    u: Math.round(u * 100) / 100,
+    w: Number(r.w),
+    p: Math.round(p * 1000) / 1000,
+    threshold: Number(r.threshold),
+    complete: r.complete,
+    suggestion: (p >= Number(r.threshold) ? 'passed' : 'failed') as 'passed' | 'failed',
+  }
+}
+
+/** A-6: шүүмжлэгч хуваарилах санал — удирдагчийг хасаж, ачаалал хамгийн багатайд, сонголт цөөн төслийг эхэлж */
+export async function reviewerSuggestions(q: Queryable, yearId: number) {
+  const projects = (
+    await q.query<{ id: number; title: string; advisor_id: number | null; thesis_type: string }>(
+      `select p.id, t.title, p.advisor_id, t.thesis_type from projects p join topics t on t.id = p.topic_id
+        where p.academic_year_id = $1 and p.status = 'approved' and p.pre_defense_result = 'passed'
+          and not exists (select 1 from reviews r where r.project_id = p.id)
+        order by p.id`,
+      [yearId],
+    )
+  ).rows
+  const teachers = (
+    await q.query<{ id: number; full_name: string; load: number; types: string[] }>(
+      `select u.id, u.full_name,
+              (select count(*)::int from reviews r join projects p on p.id = r.project_id where r.reviewer_id = u.id and p.academic_year_id = $1) as load,
+              coalesce((select array_agg(distinct t.thesis_type) from projects p join topics t on t.id = p.topic_id where p.advisor_id = u.id), '{}') as types
+         from users u where u.role in ('advisor', 'head') and u.is_active order by u.full_name`,
+      [yearId],
+    )
+  ).rows
+  const load = new Map(teachers.map((t) => [t.id, t.load]))
+  const candidates = (p: (typeof projects)[number]) => teachers.filter((t) => t.id !== p.advisor_id)
+  const ordered = [...projects].sort((a, b) => candidates(a).length - candidates(b).length)
+  const out: { project_id: number; title: string; reviewer_id: number; reviewer_name: string; load_after: number }[] = []
+  for (const p of ordered) {
+    const pick = candidates(p).sort(
+      (a, b) =>
+        (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0) ||
+        Number(b.types.includes(p.thesis_type)) - Number(a.types.includes(p.thesis_type)) ||
+        a.full_name.localeCompare(b.full_name, 'mn'),
+    )[0]
+    if (!pick) continue
+    load.set(pick.id, (load.get(pick.id) ?? 0) + 1)
+    out.push({ project_id: p.id, title: p.title, reviewer_id: pick.id, reviewer_name: pick.full_name, load_after: load.get(pick.id)! })
+  }
+  return out
+}
+
 export function processRouter(db: Database, config: Config): Router {
   const r = Router()
   const auth = requireAuth(db, config.jwtSecret)
@@ -124,9 +188,15 @@ export function processRouter(db: Database, config: Config): Router {
       .parse(req.body)
     await asUser(db, req, async (q) => {
       const p = await projectInfo(q, id)
+      const s = await preDefenseSuggestion(q, id)
+      // Системийн саналаас өөр шийдвэрт тайлбар заавал (AC-14). Оноо бүрэн бус бол санал зөвхөн чиглүүлэх тул шаардахгүй.
+      if (v.result && s?.complete && v.result !== s.suggestion && !(v.note ?? '').trim()) {
+        throw new HttpError(400, 'validation', 'Системийн саналаас өөр шийдвэр гаргах бол тайлбар бичнэ үү.', { note: 'Тайлбар заавал.' })
+      }
       await q.query(
-        `update projects set pre_defense_result = $2, pre_defense_note = $3, pre_defense_decided_at = case when $2::text is null then null else now() end where id = $1`,
-        [id, v.result, v.note ?? null],
+        `update projects set pre_defense_result = $2, pre_defense_note = $3, pre_defense_suggestion = $4,
+                pre_defense_decided_at = case when $2::text is null then null else now() end where id = $1`,
+        [id, v.result, v.note ?? null, v.result ? (s?.suggestion ?? null) : null],
       )
       if (v.result) {
         await notify(q, [...(await projectMemberIds(q, id)), ...(p.advisor_id ? [p.advisor_id] : [])], {
@@ -138,6 +208,48 @@ export function processRouter(db: Database, config: Config): Router {
       }
     })
     res.status(204).end()
+  })
+
+  r.get('/projects/:id/pre-defense/suggestion', auth, async (req, res) => {
+    const id = idParam.parse(req.params.id)
+    const data = await asUser(db, req, async (q) => {
+      const p = await projectInfo(q, id)
+      if (!isAdvisorOrManager(req, p.advisor_id)) throw forbidden()
+      return preDefenseSuggestion(q, id)
+    })
+    res.json({ suggestion: data })
+  })
+
+  // ---------------------------------------------------------------- шүүмжлэгч хуваарилах санал (A-6)
+  r.get('/reviews/suggestions', auth, managers, async (req, res) => {
+    const rows = await asUser(db, req, async (q) => reviewerSuggestions(q, (await activeYear(q)).id))
+    res.json({ rows })
+  })
+
+  r.post('/reviews/assign', auth, managers, async (req, res) => {
+    const v = z
+      .object({ items: z.array(z.object({ project_id: z.number().int().positive(), reviewer_id: z.number().int().positive() })).min(1).max(200) })
+      .parse(req.body)
+    const n = await asUser(db, req, async (q) => {
+      const y = await activeYear(q)
+      const final = await q.query<{ due_date: string | null }>(
+        `select (due_date - review_days_before)::text as due_date from milestones m join academic_years y on y.id = m.academic_year_id
+          where m.academic_year_id = $1 and m.code = 'final_defense'`,
+        [y.id],
+      )
+      const due = final.rows[0]?.due_date ?? null
+      for (const it of v.items) {
+        await q.query(`insert into reviews (project_id, reviewer_id, assigned_by, due_date) values ($1, $2, $3, $4)`, [it.project_id, it.reviewer_id, req.user!.id, due])
+        const p = await projectInfo(q, it.project_id)
+        await notify(q, [it.reviewer_id], {
+          kind: 'review',
+          title: `Таныг «${p.title}» сэдэвт шүүмж бичихээр томиллоо${due ? ` (хугацаа ${due})` : ''}`,
+          link: `/reviews`,
+        }, req.user!.id)
+      }
+      return v.items.length
+    })
+    res.json({ assigned: n })
   })
 
   // ---------------------------------------------------------------- хавтас хувь хүлээн авах
@@ -173,6 +285,10 @@ export function processRouter(db: Database, config: Config): Router {
           order by s.starts_at nulls last, t.title`,
         [mid, u.id, u.role],
       )
+      // A-4: урьдчилсан хамгаалалтын хуудсанд систем санал (p = U / ΣW ≥ θ) харуулна
+      if ((m.rows[0] as { code: string }).code === 'pre_defense' && (u.role === 'head' || u.role === 'secretary' || u.role === 'advisor')) {
+        for (const row of rows.rows as { project_id: number; suggestion?: unknown }[]) row.suggestion = await preDefenseSuggestion(q, row.project_id)
+      }
       return { milestone: m.rows[0], committee: committee.rows, rows: rows.rows }
     })
     res.json(data)
@@ -284,7 +400,7 @@ export function processRouter(db: Database, config: Config): Router {
     const v = z
       .object({
         external_evaluator: z.string({ error: 'Гишүүний нэрийг бичнэ үү.' }).trim().min(2, { error: 'Гишүүний нэрийг бичнэ үү.' }).max(120),
-        scores: z.array(z.object({ criterion_id: z.number().int().positive(), score: z.number().min(0) })).default([]),
+        scores: z.array(z.object({ criterion_id: z.number().int().positive(), score: z.number().min(0).multipleOf(0.5, { error: 'Оноо 0.5-ын алхамтай.' }) })).default([]),
         feedback: text(8000).default(''),
         submit: z.boolean().default(false),
       })
@@ -331,26 +447,38 @@ export function processRouter(db: Database, config: Config): Router {
         [y.id, req.user!.id],
       )
       if (!rows[0]) throw new HttpError(409, 'state', 'Эхлээд нарийн бичиг дүнг тулгаж шалгана.')
-      const students = await q.query<{ student_id: number; total: number | null }>(
-        `select m.student_id, pt.total_points as total from project_members m join projects p on p.id = m.project_id
-           left join v_project_totals pt on pt.project_id = p.id where p.academic_year_id = $1 and p.status = 'approved'`,
+      const students = await q.query<{ student_id: number; final_score: number | null; letter: string | null; postponed: boolean }>(
+        `select student_id, final_score, letter, postponed from v_student_grades where academic_year_id = $1`,
         [y.id],
       )
       for (const s of students.rows) {
-        await notify(q, [s.student_id], { kind: 'grades', title: `Дипломын дүн батлагдлаа: ${s.total ?? 0} оноо`, link: '/my-thesis' })
+        if (s.postponed) continue
+        await notify(q, [s.student_id], {
+          kind: 'grades',
+          title: s.final_score === null ? 'Дипломын дүн батлагдлаа (зарим үе шат дутуу)' : `Дипломын дүн батлагдлаа: ${s.final_score} оноо, ${s.letter}`,
+          link: '/my-thesis',
+        })
       }
       await notify(q, await managerIds(q), { kind: 'grades', title: 'Тэнхимийн эрхлэгч дипломын дүнг батлав', link: '/gradebook' }, req.user!.id)
     })
     res.status(204).end()
   })
 
+  // Түгжээ тайлах: зөвхөн эрхлэгч, шалтгаантай, аудитад бичигдэнэ (FR-DUN-04, AC-20)
   r.post('/gradebook/reopen', auth, requireRole('head'), async (req, res) => {
+    const { reason } = z.object({ reason: z.string().trim().min(5, { error: 'Түгжээ тайлах шалтгааныг бичнэ үү.' }).max(1000) }).parse(req.body ?? {})
     await asUser(db, req, async (q) => {
       const y = await activeYear(q)
+      const old = await q.query<{ grades_status: string }>(`select grades_status from academic_years where id = $1`, [y.id])
       await q.query(
         `update academic_years set grades_status = 'open', grades_checked_at = null, grades_checked_by = null, grades_approved_at = null, grades_approved_by = null where id = $1`,
         [y.id],
       )
+      await q.query(
+        `insert into audit_log (actor_id, table_name, row_key, action, old_data, new_data) values ($1, 'academic_years', $2, 'UPDATE', $3, $4)`,
+        [req.user!.id, String(y.id), JSON.stringify({ grades_status: old.rows[0]?.grades_status }), JSON.stringify({ grades_status: 'open', reason })],
+      )
+      await notify(q, await managerIds(q), { kind: 'grades', title: 'Эрхлэгч дүнгийн түгжээг тайлав', body: reason, link: '/gradebook' }, req.user!.id)
     })
     res.status(204).end()
   })

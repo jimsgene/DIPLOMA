@@ -26,6 +26,30 @@ const registrationReviewSchema = z.object({
   staff_note: text(1000).nullable().optional(),
 })
 
+// A-3: үсгэн дүнгийн шатлал — min буурах дарааллаар, давхардалгүй, хамгийн доод шат 0
+const letterScale = z
+  .array(z.object({ min: z.number().int().min(0).max(100), letter: z.string().trim().min(1).max(3) }))
+  .min(2)
+  .max(20)
+  .refine((a) => a.every((x, i) => i === 0 || x.min < a[i - 1].min), { error: 'Шатлалыг оноо буурах дарааллаар, давхардалгүй бичнэ.' })
+  .refine((a) => a[a.length - 1].min === 0, { error: 'Хамгийн доод шат 0 онооноос эхэлнэ.' })
+  .refine((a) => new Set(a.map((x) => x.letter)).size === a.length, { error: 'Үсэг давхардаж болохгүй.' })
+
+// A-8: цагийн тооцооны хувь (нэг оюутан/ажилд ногдох кредит)
+const rate = z.number().min(0).max(10)
+const workloadRates = z.object({
+  topic_discussion: rate,
+  inspection: rate,
+  pre_defense: rate,
+  final_committee: rate,
+  review: rate,
+  chair: rate,
+  secretary: rate,
+  advisor: rate,
+})
+
+const GRADING_KEYS = ['admit_threshold', 'divergence_delta', 'adjust_max', 'advisor_load_max', 'letter_scale', 'workload_rates'] as const
+
 export function metaRouter(db: Database, config: Config): Router {
   const r = Router()
   // Нэвтрэлтийг маршрут бүрт шалгана: тодорхойгүй хаяг 404 хэвээр үлдэнэ
@@ -36,6 +60,8 @@ export function metaRouter(db: Database, config: Config): Router {
       const year = await q.query(
         `select y.id, y.name, y.semester, y.start_date, y.end_date, y.registration_open, y.review_days_before,
                 y.grades_status, y.grades_checked_at, y.grades_approved_at,
+                y.admit_threshold::float as admit_threshold, y.divergence_delta::float as divergence_delta,
+                y.adjust_max::float as adjust_max, y.advisor_load_max, y.letter_scale, y.workload_rates,
                 y.secretary_id, s.full_name as secretary_name, ch.full_name as grades_checked_by_name, ap.full_name as grades_approved_by_name
            from academic_years y
            left join users s on s.id = y.secretary_id
@@ -49,7 +75,8 @@ export function metaRouter(db: Database, config: Config): Router {
       )
       const milestones = year.rows[0]
         ? await q.query(
-            `select id, code, name, sort_order, max_score, start_date, due_date, is_open, instructions
+            `select id, code, name, sort_order, max_score, start_date, due_date, is_open, instructions,
+                    quorum, milestone_quorum(code, quorum) as effective_quorum
                from milestones where academic_year_id = $1 order by sort_order`,
             [(year.rows[0] as { id: number }).id],
           )
@@ -197,20 +224,37 @@ export function metaRouter(db: Database, config: Config): Router {
         registration_open: z.boolean(),
         secretary_id: z.number().int().positive().nullable(),
         review_days_before: z.number().int().min(0).max(30),
+        // Дүнгийн тохиргоо (FR-TOH-06)
+        admit_threshold: z.number().min(0).max(1),
+        divergence_delta: z.number().min(0).max(1),
+        adjust_max: z.number().min(0).max(20).multipleOf(0.5),
+        advisor_load_max: z.number().int().min(1).max(30),
+        letter_scale: letterScale,
+        workload_rates: workloadRates,
       })
       .partial()
       .refine((x) => Object.keys(x).length > 0, { error: 'Өөрчлөх талбар алга.' })
       .parse(req.body)
+    const grading = GRADING_KEYS.some((k) => k in v)
+    if (grading && req.user!.base_role !== 'head' && req.user!.base_role !== 'secretary') {
+      throw forbidden('Дүнгийн тохиргоог эрхлэгч эсвэл нарийн бичиг өөрчилнө.')
+    }
     // Нарийн бичгийг зөвхөн эрхлэгч (эсвэл системийн нарийн бичгийн бүртгэл) томилно; томилогдсон багш өөрийгөө солихгүй
     if (v.secretary_id !== undefined && req.user!.base_role !== 'head' && req.user!.base_role !== 'secretary') {
       throw forbidden('Нарийн бичгийг тэнхимийн эрхлэгч томилно.')
     }
     await asUser(db, req, async (q) => {
       const year = await activeYear(q)
+      if (grading) {
+        const st = await q.query<{ grades_status: string }>(`select grades_status from academic_years where id = $1`, [year.id])
+        if (st.rows[0]?.grades_status === 'approved') {
+          throw new HttpError(409, 'grades_approved', 'Дүн батлагдсан тул дүнгийн тохиргоог өөрчлөхгүй. Эрхлэгч эхлээд дахин нээнэ.')
+        }
+      }
       const sets: string[] = []
       const params: unknown[] = [year.id]
       for (const [k, val] of Object.entries(v)) {
-        params.push(val)
+        params.push(k === 'letter_scale' || k === 'workload_rates' ? JSON.stringify(val) : val)
         sets.push(`${k} = $${params.length}`)
       }
       await q.query(`update academic_years set ${sets.join(', ')} where id = $1`, params)

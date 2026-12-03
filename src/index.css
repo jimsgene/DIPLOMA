@@ -1,55 +1,64 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   ДТЯУС — дизайны систем
-   Санаа: эрдмийн сэтгүүлийн дулаан цаас + бэхэн хөх + кобальт үйлдэл + алтан тодотгол.
-   AI-тай холбоотой бүх зүйл ягаан-кобальт градиентаар ялгарна.
+   ДТЯУС — дизайны систем (2026-12-03)
+   Цэвэр, цагаан, хөх үйлдэлтэй академик систем: системийн фонт, 8px булан,
+   саарал хүрээ, сүүдэргүй карт, судалтай хүснэгт.
+   Токены нэрс хуучнаараа (brand, navy, accent, ai, paper, line) — бүрэлдэхүүн хэсгүүд өөрчлөлтгүй ажиллана.
    ------------------------------------------------------------------ */
 @theme {
-  --font-sans: 'Golos Text Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Unbounded Variable', 'Golos Text Variable', system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-display: var(--font-sans);
 
-  /* Бэх (sidebar, гарчиг) */
-  --color-navy-950: #090d1c;
-  --color-navy-900: #10172e;
-  --color-navy-800: #1a2343;
-  --color-navy-700: #273158;
+  /* Бараан саарал (гарчиг, текст) */
+  --color-navy-950: #141517;
+  --color-navy-900: #212529;
+  --color-navy-800: #343a40;
+  --color-navy-700: #495057;
 
-  /* Кобальт — үндсэн үйлдэл */
-  --color-brand-50: #eef0fe;
-  --color-brand-100: #dfe3fd;
-  --color-brand-200: #bfc6fa;
-  --color-brand-300: #96a1f5;
-  --color-brand-500: #4a5bea;
-  --color-brand-600: #3445dc;
-  --color-brand-700: #2a37b8;
+  /* Хөх — үндсэн үйлдэл */
+  --color-brand-50: #e7f5ff;
+  --color-brand-100: #d0ebff;
+  --color-brand-200: #a5d8ff;
+  --color-brand-300: #74c0fc;
+  --color-brand-500: #339af0;
+  --color-brand-600: #1c7ed6;
+  --color-brand-700: #1971c2;
 
-  /* Алтан тодотгол */
-  --color-accent-50: #fdf6e7;
-  --color-accent-100: #fbe9c2;
-  --color-accent-400: #f5b94f;
-  --color-accent-500: #ec9f22;
-  --color-accent-600: #c97f0c;
+  /* Улбар шар — анхааруулга, хугацаа */
+  --color-accent-50: #fff4e6;
+  --color-accent-100: #ffe8cc;
+  --color-accent-400: #ffa94d;
+  --color-accent-500: #fd7e14;
+  --color-accent-600: #e8590c;
 
-  /* AI */
-  --color-ai-50: #f4effe;
-  --color-ai-100: #e9defd;
-  --color-ai-500: #7b4ff0;
-  --color-ai-600: #6638dc;
+  /* AI — ягаан хөх */
+  --color-ai-50: #f3f0ff;
+  --color-ai-100: #e5dbff;
+  --color-ai-500: #845ef7;
+  --color-ai-600: #7048e8;
 
-  /* Цаас */
-  --color-surface: #f5f3ee;
-  --color-paper: #fbfaf7;
-  --color-line: #e6e1d7;
+  /* Дэвсгэр, хүрээ */
+  --color-surface: #ffffff;
+  --color-paper: #f8f9fa;
+  --color-muted: #f1f3f5;
+  --color-line: #dee2e6;
+  --color-control: #ced4da;
 
-  --shadow-card: 0 1px 0 rgb(16 23 46 / 0.04), 0 1px 3px rgb(16 23 46 / 0.06);
-  --shadow-lift: 0 1px 0 rgb(16 23 46 / 0.04), 0 12px 32px -12px rgb(16 23 46 / 0.22);
+  /* Булан 8px (Tailwind-ийн xl, 2xl-ийг ч гэсэн) */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.75rem;
 
-  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --shadow-card: none;
+  --shadow-lift: 0 1px 3px rgb(0 0 0 / 0.05), 0 10px 15px -5px rgb(0 0 0 / 0.08), 0 7px 7px -5px rgb(0 0 0 / 0.04);
+
+  --animate-rise: rise 0.25s ease-out both;
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(6px);
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
@@ -63,8 +72,7 @@
     color-scheme: light;
   }
   body {
-    @apply bg-surface text-slate-800 antialiased;
-    font-feature-settings: 'ss01', 'cv01';
+    @apply bg-white text-navy-900 antialiased;
   }
   h1,
   h2,
@@ -75,11 +83,10 @@
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
   dialog::backdrop {
-    background: rgb(9 13 28 / 0.5);
-    backdrop-filter: blur(2px);
+    background: rgb(0 0 0 / 0.45);
   }
   ::selection {
-    background: var(--color-accent-100);
+    background: var(--color-brand-100);
   }
 }
 
@@ -89,15 +96,13 @@
 
 @utility font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 
-/* Хоёр өнгийн нарийн торон дэвсгэр (нэвтрэх хуудас, hero) */
+/* Нэвтрэх хуудасны дэвсгэр (хуучин бараан торыг орлосон зөөлөн цэг) */
 @utility bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-image: radial-gradient(rgb(0 0 0 / 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 @utility bg-ai {

@@ -1,7 +1,7 @@
 // Сэдвийн сан: багш нар сэдэв боловсруулж хэлэлцэнэ (proposed), тэнхим нийтэлнэ (open), оюутан сонгоно
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Lightbulb, Lock, MessageCircle, Pencil, Plus, Search, Send, Trash2, Undo2, Users } from 'lucide-react'
+import { ArrowLeft, Check, LayoutGrid, Lightbulb, List, Lock, MessageCircle, Pencil, Plus, Search, Send, Trash2, Undo2, Users } from 'lucide-react'
 import { useProfile } from '@/auth/AuthProvider'
 import { useToast } from '@/components/toast'
 import {
@@ -21,8 +21,11 @@ import {
   Notice,
   PageHeader,
   Select,
+  Table,
   Tabs,
+  Td,
   Textarea,
+  Th,
 } from '@/components/ui'
 import { CommentThread } from '@/components/workflow'
 import { api, fieldErrors } from '@/lib/http'
@@ -206,8 +209,8 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
   return (
     <article
       className={cn(
-        'group flex flex-col rounded-2xl border bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift',
-        t.is_mine ? 'border-brand-300 ring-4 ring-brand-100' : 'border-line',
+        'group flex flex-col rounded-lg border bg-white p-5 transition-colors hover:border-brand-300',
+        t.is_mine ? 'border-brand-500 ring-1 ring-brand-500' : 'border-line',
         takenByOther && 'opacity-70',
       )}
     >
@@ -249,7 +252,7 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
           ))}
         </p>
       )}
-      <Link to={`/topics/${t.id}`} className="mt-3 font-display text-[16px] leading-snug font-semibold text-navy-900 group-hover:text-brand-700">
+      <Link to={`/topics/${t.id}`} className="mt-3 text-base leading-snug font-bold text-navy-900 group-hover:text-brand-700">
         {t.title}
       </Link>
       {t.problem && <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-slate-500">{t.problem}</p>}
@@ -295,6 +298,104 @@ function TopicCard({ t, onChoose, canChoose }: { t: Topic; onChoose?: () => void
   )
 }
 
+function TopicBadges({ t }: { t: Topic }) {
+  const me = useProfile()
+  const staff = STAFF_ROLES.includes(me.role)
+  const student = me.role === 'student'
+  const st = TOPIC_STATUS[t.status]
+  const pending = !student && t.project_id && t.project_status !== 'approved'
+  return (
+    <>
+      {t.is_mine ? (
+        <Badge tone="blue" dot>Таны сэдэв</Badge>
+      ) : student && t.is_taken ? (
+        <Badge tone="slate">Сонгогдсон</Badge>
+      ) : (
+        <Badge tone={st.tone} dot>{st.label}</Badge>
+      )}
+      {pending && <Badge tone="amber">Хүсэлт ирсэн</Badge>}
+      {t.staff_only && (
+        <Badge tone="navy">
+          <Lock className="size-3" /> Зөвхөн багш нарт
+        </Badge>
+      )}
+      {staff && (t.similar?.length ?? 0) > 0 && (
+        <span title={`Төстэй: ${t.similar!.map((x) => `«${x.title}»`).join(', ')}`}>
+          <Badge tone="amber">Давхцаж магадгүй</Badge>
+        </span>
+      )}
+    </>
+  )
+}
+
+function TopicTable({ list, canChoose, onChoose }: { list: Topic[]; canChoose: boolean; onChoose: (t: Topic) => void }) {
+  const me = useProfile()
+  const staff = STAFF_ROLES.includes(me.role)
+  return (
+    <div className="rounded-lg border border-line">
+      <Table className="rounded-lg">
+        <thead>
+          <tr>
+            <Th>Сэдэв</Th>
+            <Th className="w-[180px]">Төрөл</Th>
+            <Th className="w-[200px]">Санал болгосон багш</Th>
+            <Th className="w-[120px] text-right">Үйлдэл</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((t) => (
+            <tr key={t.id} className={cn(t.is_mine && 'bg-brand-50!')}>
+              <Td>
+                <Link to={`/topics/${t.id}`} className="font-semibold text-navy-900 hover:text-brand-700 hover:underline">
+                  {t.title}
+                </Link>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <TopicBadges t={t} />
+                  {staff && t.comment_count > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                      <MessageCircle className="size-3.5" /> {t.comment_count}
+                    </span>
+                  )}
+                  {t.members.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500" title={t.members.map((m) => m.full_name).join(', ')}>
+                      <Users className="size-3.5" /> {t.members.length}
+                    </span>
+                  )}
+                </div>
+              </Td>
+              <Td className="text-slate-700">{t.thesis_type_name}</Td>
+              <Td>
+                <div className="flex items-center gap-2">
+                  <Avatar name={t.proposed_by_name} size="sm" />
+                  <span className="text-slate-700">{t.proposed_by_name}</span>
+                </div>
+              </Td>
+              <Td className="text-right">
+                {t.is_mine ? (
+                  <Link to="/my-thesis" className="text-[13px] font-semibold text-brand-600 hover:underline">
+                    Миний диплом →
+                  </Link>
+                ) : canChoose && t.status === 'open' && !t.project_id && !t.is_taken ? (
+                  <Button size="sm" onClick={() => onChoose(t)}>
+                    Сонгох
+                  </Button>
+                ) : (
+                  <Link to={`/topics/${t.id}`} className="inline-flex h-[30px] items-center rounded-lg bg-brand-50 px-3.5 text-xs font-semibold text-brand-700 hover:bg-brand-100">
+                    Харах
+                  </Link>
+                )}
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </div>
+  )
+}
+
+type TopicView = 'list' | 'grid'
+const VIEW_KEY = 'dtyaus.topics.view'
+
 export function TopicsPage() {
   const me = useProfile()
   const staff = STAFF_ROLES.includes(me.role)
@@ -305,6 +406,11 @@ export function TopicsPage() {
   const [type, setType] = useState('')
   const [creating, setCreating] = useState(false)
   const [choosing, setChoosing] = useState<Topic | null>(null)
+  const [view, setViewState] = useState<TopicView>(() => (localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list'))
+  const setView = (v: TopicView) => {
+    setViewState(v)
+    localStorage.setItem(VIEW_KEY, v)
+  }
   const { meta } = useMeta()
 
   const list = useMemo(() => {
@@ -346,7 +452,7 @@ export function TopicsPage() {
               Сэдэв санал болгох
             </Button>
           ) : me.role === 'student' && !mine.data ? (
-            <Link to="/my-thesis" className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50">
+            <Link to="/my-thesis" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-[18px] text-sm font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50">
               <Lightbulb className="size-4" /> Өөрийн сэдэв санал болгох
             </Link>
           ) : undefined
@@ -359,7 +465,19 @@ export function TopicsPage() {
           </Notice>
         </div>
       )}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Сэдэв, багш, чиглэлээр хайх" className="pl-9" aria-label="Сэдэв хайх" />
+      </div>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Select value={type} onChange={(e) => setType(e.target.value)} className="w-full sm:w-56" aria-label="Төрлөөр шүүх">
+          <option value="">Бүх төрөл</option>
+          {meta?.thesis_types.map((t) => (
+            <option key={t.code} value={t.code}>
+              {t.name}
+            </option>
+          ))}
+        </Select>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -379,19 +497,28 @@ export function TopicsPage() {
                 ]
           }
         />
-        <div className="flex w-full gap-2 sm:w-auto">
-          <Select value={type} onChange={(e) => setType(e.target.value)} className="h-10 sm:w-52" aria-label="Төрлөөр шүүх">
-            <option value="">Бүх төрөл</option>
-            {meta?.thesis_types.map((t) => (
-              <option key={t.code} value={t.code}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-          <div className="relative flex-1 sm:w-60">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Хайх" className="h-10 pl-9" aria-label="Сэдэв хайх" />
-          </div>
+        <div className="ml-auto inline-flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Харагдац">
+          {(
+            [
+              ['list', 'Жагсаалт', List],
+              ['grid', 'Карт', LayoutGrid],
+            ] as const
+          ).map(([v, label, Icon]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={view === v}
+              onClick={() => setView(v)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm transition-colors',
+                view === v ? 'bg-white font-semibold text-black shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-black',
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
       {loading && !data ? (
@@ -402,6 +529,8 @@ export function TopicsPage() {
         <Card>
           <EmptyState icon={<Lightbulb className="size-5" />} title="Сэдэв олдсонгүй" description="Шүүлтүүрээ өөрчлөх эсвэл шинэ сэдэв санал болгоно уу." />
         </Card>
+      ) : view === 'list' ? (
+        <TopicTable list={list} canChoose={canChoose} onChoose={setChoosing} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((t) => (

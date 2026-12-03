@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export const SERIES = { brand: '#3445dc', accent: '#ec9f22', muted: '#cbd2de', ai: '#7b4ff0' }
+export const SERIES = { brand: '#1c7ed6', accent: '#fd7e14', muted: '#ced4da', ai: '#845ef7' }
 
 function Tooltip({ x, y, children }: { x: number | string; y: number | string; children: ReactNode }) {
   return (

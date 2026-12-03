@@ -7,6 +7,7 @@ import { Card, EmptyState } from '@/components/ui'
 import { MANAGER_ROLES, STAFF_ROLES, TEACHER_ROLES } from '@/lib/labels'
 import { MetaProvider } from '@/lib/meta'
 import { LoginPage } from '@/pages/LoginPage'
+import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/PasswordResetPages'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { UsersPage } from '@/pages/UsersPage'
@@ -21,6 +22,7 @@ import { SettingsPage } from '@/pages/SettingsPage'
 import { ChannelPage } from '@/pages/ChannelPage'
 import { TeachersPage } from '@/pages/TeachersPage'
 import { SchedulePage } from '@/pages/SchedulePage'
+import { TasksPage } from '@/pages/TasksPage'
 
 function NotFoundPage() {
   return (
@@ -45,6 +47,8 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot" element={<ForgotPasswordPage />} />
+            <Route path="/reset" element={<ResetPasswordPage />} />
             <Route element={<RequireAuth />}>
               <Route
                 element={
@@ -80,6 +84,7 @@ export default function App() {
                 </Route>
                 <Route element={<RequireRole roles={MANAGER_ROLES} />}>
                   <Route path="users" element={<UsersPage />} />
+                  <Route path="tasks" element={<TasksPage />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

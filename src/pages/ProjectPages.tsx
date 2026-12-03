@@ -36,7 +36,7 @@ import type { Project, ProjectMilestoneRow, ProjectStatus, User } from '@/lib/ty
 import { useAsync } from '@/lib/useAsync'
 import { cn, errorMessage, formatDate, formatScore } from '@/lib/utils'
 import { TopicFormFields, toPayload, type TopicDraft } from './TopicsPage'
-import { ClosingCard, MyScheduleCard, PlanCard, ReferenceCard } from '@/components/ProjectProcess'
+import { ClosingCard, MyScheduleCard, PlanCard, ReadinessCard, ReferenceCard } from '@/components/ProjectProcess'
 
 interface ProjectDetail {
   project: Project
@@ -112,31 +112,29 @@ function ProjectHero({ d, registered }: { d: ProjectDetail; registered: boolean 
   const st = PROJECT_STATUS[p.status]
   return (
     <Card className="overflow-hidden">
-      <div className="relative overflow-hidden bg-navy-950 px-6 py-7 text-white sm:px-8">
-        <div className="bg-grid absolute inset-0 opacity-60 [mask-image:linear-gradient(to_left,black,transparent)]" aria-hidden />
-        <div className="absolute -top-24 right-0 size-72 rounded-full bg-brand-600/30 blur-3xl" aria-hidden />
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
+      <div className="border-b border-line bg-muted px-6 py-6 sm:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={st.tone} dot>
                 {st.label}
               </Badge>
-              <span className="text-xs text-slate-400">{p.thesis_type_name}</span>
+              <span className="text-xs font-medium text-slate-500">{p.thesis_type_name}</span>
             </div>
-            <h2 className="mt-3 font-display text-2xl leading-tight font-semibold">{p.title}</h2>
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-[13px] text-slate-300">
+            <h2 className="mt-3 text-[22px] leading-tight font-bold text-black">{p.title}</h2>
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px] text-slate-600">
               <div className="flex -space-x-2">
                 {p.members.map((m) => (
-                  <Avatar key={m.id} name={m.full_name} size="sm" className="ring-2 ring-navy-950" />
+                  <Avatar key={m.id} name={m.full_name} size="sm" className="ring-2 ring-muted" />
                 ))}
               </div>
               <span>{p.members.map((m) => m.full_name).join(', ')}</span>
               <span>
-                Удирдагч: <span className="font-medium text-white">{p.advisor_name ?? 'оноогоогүй'}</span>
+                Удирдагч: <span className="font-semibold text-navy-900">{p.advisor_name ?? 'оноогоогүй'}</span>
               </span>
               {p.reviewer_name && (
                 <span>
-                  Шүүмжлэгч: <span className="font-medium text-white">{p.reviewer_name}</span>
+                  Шүүмжлэгч: <span className="font-semibold text-navy-900">{p.reviewer_name}</span>
                 </span>
               )}
             </div>
@@ -147,11 +145,10 @@ function ProjectHero({ d, registered }: { d: ProjectDetail; registered: boolean 
             size={104}
             stroke={9}
             tone="brand"
-            className="[&_circle:first-child]:text-white/10"
             label={
               <>
                 <span className="font-display text-2xl font-semibold tabular">{formatScore(p.total_points ?? 0)}</span>
-                <span className="mt-1 text-[10px] text-slate-400">/ {formatScore(p.max_points ?? 100)} оноо</span>
+                <span className="mt-1 text-[10px] text-slate-500">/ {formatScore(p.max_points ?? 100)} оноо</span>
               </>
             }
           />
@@ -353,6 +350,7 @@ export function MyThesisPage() {
               <MyScheduleCard />
             </div>
           )}
+          {p.pre_defense_result === 'passed' && <ReadinessCard project={p} />}
           <Card>
             <CardHeader
               eyebrow="Үнэлгээ"
@@ -694,6 +692,7 @@ export function ProjectDetailPage() {
             {manager && p.status === 'submitted' && <DecisionPanel d={data} onDone={() => void reload()} />}
             {manager && p.status === 'approved' && <AssignPanel d={data} onDone={() => void reload()} />}
             {manager && p.status === 'approved' && <ClosingCard project={p} onChanged={() => void reload()} />}
+            {p.pre_defense_result === 'passed' && <ReadinessCard project={p} />}
             <Card>
               <CardHeader eyebrow="Түүх" title="Шийдвэрийн түүх" />
               <CardBody>

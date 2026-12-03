@@ -6,6 +6,7 @@ import type { Config } from '../config.ts'
 import type { Database, Queryable } from '../db/index.ts'
 import { asUser, requireAuth, requireRole } from '../auth/middleware.ts'
 import { activeYear } from '../lib/access.ts'
+import { HttpError } from '../lib/errors.ts'
 
 interface MilestoneRow {
   id: number
@@ -130,7 +131,18 @@ async function stats(q: Queryable, req: Request, yearId: number) {
       params,
     )
   ).rows.filter((r) => (r as { ai_percent: number | null }).ai_percent !== null)
-  return { milestones, progress, evaluators, ai_vs_teacher: aiVsTeacher }
+  // Үсгэн дүнгийн тархалт, амжилт (A…D), чанар (A, B) — Өдрийн дүнгийн хуудастай ижил
+  const letters = (
+    await q.query<{ letter: string; n: number }>(
+      `select g.letter, count(*)::int n from v_student_grades g join projects p on p.id = g.project_id
+        where ${visible} and g.letter is not null group by g.letter`,
+      params,
+    )
+  ).rows
+  const graded = letters.reduce((s, l) => s + l.n, 0)
+  const pct = (pred: (l: string) => boolean) => (graded ? Math.round((letters.filter((l) => pred(l.letter)).reduce((s, l) => s + l.n, 0) / graded) * 1000) / 10 : null)
+  const grades = { letters, graded, success_pct: pct((l) => l !== 'F'), quality_pct: pct((l) => l.startsWith('A') || l.startsWith('B')) }
+  return { milestones, progress, evaluators, ai_vs_teacher: aiVsTeacher, grades }
 }
 
 const HEADER_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF10172E' } }
@@ -150,14 +162,53 @@ function styleSheet(ws: ExcelJS.Worksheet, widths: number[]) {
 
 const sheetName = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)
 
-/** Үсгэн үнэлгээ (тэнхимийн журам өөр бол энд засна) */
-export function letterGrade(total: number | null): string {
-  if (total === null) return ''
-  if (total >= 90) return 'A'
-  if (total >= 80) return 'B'
-  if (total >= 70) return 'C'
-  if (total >= 60) return 'D'
-  return 'F'
+/** «Г.Анар» / «Ганболд Анар» → овог, нэр (Өдрийн импортын багана) */
+export function splitName(full: string): { surname: string; given: string } {
+  const s = full.trim()
+  const dot = s.indexOf('.')
+  if (dot > 0 && dot < s.length - 1) return { surname: s.slice(0, dot).trim(), given: s.slice(dot + 1).trim() }
+  const sp = s.indexOf(' ')
+  return sp > 0 ? { surname: s.slice(0, sp), given: s.slice(sp + 1).trim() } : { surname: '', given: s }
+}
+
+interface RegistrarRow {
+  student_code: string
+  full_name: string
+  title: string
+  type: string
+  advisor: string | null
+  total: number | null
+  final_score: number | null
+  letter: string | null
+  delta: number
+  postponed: boolean
+  missing: number | null
+  hardcopy: string | null
+}
+
+/** Өдөрт өгөх дүн (R-13): зөвхөн эрхлэгч баталсны дараа (AC-21) */
+async function registrarData(q: Queryable) {
+  const y = (
+    await q.query<{ id: number; name: string; semester: number; grades_status: string; grades_approved_at: string | null; approver: string | null }>(
+      `select y.id, y.name, y.semester, y.grades_status, y.grades_approved_at, u.full_name as approver
+         from academic_years y left join users u on u.id = y.grades_approved_by where y.is_active limit 1`,
+    )
+  ).rows[0]
+  if (!y) throw new HttpError(409, 'no_active_year', 'Идэвхтэй хичээлийн жил алга.')
+  if (y.grades_status !== 'approved') throw new HttpError(409, 'not_approved', 'Дүнг эрхлэгч батласны дараа сургалтын албанд гаргана.')
+  const rows = (
+    await q.query<RegistrarRow>(
+      `select su.student_code, su.full_name, t.title, tt.name as type, adv.full_name as advisor, g.total_points as total,
+              g.final_score, g.letter, g.delta, g.postponed, g.missing_count as missing, p.hardcopy_received_at::text as hardcopy
+         from v_student_grades g join users su on su.id = g.student_id
+         join projects p on p.id = g.project_id join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type
+         left join users adv on adv.id = p.advisor_id
+        where g.academic_year_id = $1
+        order by su.student_code`,
+      [y.id],
+    )
+  ).rows
+  return { y, rows }
 }
 
 /** Багш бүрийн оролцоо: үе шат тус бүрт илгээсэн үнэлгээ, шүүмж, комиссын гишүүнчлэл (цагийн тооцоонд) */
@@ -202,7 +253,45 @@ async function workload(q: Queryable, yearId: number) {
     t.total += r.evaluations
     byTeacher.set(r.teacher_id, t)
   }
-  return { milestones, teachers: [...byTeacher.values()] }
+
+  // Цагийн тооцоо (A-8): H(t) = Σ rate(a) · count(t, a); тоог оноогдол, илгээсэн үнэлгээ, шүүмжээс авна (гараар оруулахгүй)
+  const year = (
+    await q.query<{ workload_rates: Record<string, number>; secretary_id: number | null }>(`select workload_rates, secretary_id from academic_years where id = $1`, [yearId])
+  ).rows[0]
+  const rates = year.workload_rates
+  const extra = (
+    await q.query<{ teacher_id: number; discussed: boolean; chair: boolean; final_students: number }>(
+      `select u.id as teacher_id,
+              exists (select 1 from topic_comments c join topics t on t.id = c.topic_id where c.author_id = u.id and t.academic_year_id = $1)
+                or exists (select 1 from topics t where t.proposed_by = u.id and t.academic_year_id = $1) as discussed,
+              exists (select 1 from committee_members c join milestones m on m.id = c.milestone_id
+                       where c.user_id = u.id and m.academic_year_id = $1 and m.code = 'final_defense' and c.role = 'chair') as chair,
+              (select count(*)::int from project_members pm join projects p on p.id = pm.project_id
+                where p.advisor_id = u.id and p.academic_year_id = $1 and p.status = 'approved'
+                  and p.pre_defense_result is distinct from 'failed') as final_students
+         from users u where u.role in ('advisor', 'head') and u.is_active`,
+      [yearId],
+    )
+  ).rows
+  const byCode = new Map(milestones.map((m) => [String(m.id), m.code]))
+  const teachers = [...byTeacher.values()].map((t) => {
+    const x = extra.find((e) => e.teacher_id === t.teacher_id)
+    const took = (code: string) => Object.entries(t.stages).filter(([id, v]) => byCode.get(id) === code && (v.evaluations > 0 || v.committee)).length
+    const counts: Record<string, number> = {
+      topic_discussion: x?.discussed ? 1 : 0,
+      inspection: took('insp1') + took('insp2') + took('insp3'),
+      pre_defense: took('pre_defense'),
+      final_committee: took('final_defense'),
+      review: t.reviews,
+      chair: x?.chair ? 1 : 0,
+      secretary: year.secretary_id === t.teacher_id ? 1 : 0,
+      advisor: x?.final_students ?? 0,
+    }
+    const credits = Object.fromEntries(Object.entries(counts).map(([k, n]) => [k, { count: n, credit: Math.round(n * (rates[k] ?? 0) * 100) / 100 }]))
+    const credit_total = Math.round(Object.values(credits).reduce((s, c) => s + c.credit, 0) * 100) / 100
+    return { ...t, credits, credit_total }
+  })
+  return { milestones, teachers, rates }
 }
 
 export function reportsRouter(db: Database, config: Config): Router {
@@ -236,38 +325,44 @@ export function reportsRouter(db: Database, config: Config): Router {
     const wb = new ExcelJS.Workbook()
     wb.creator = 'ДТЯУС'
     const yearName = await asUser(db, req, async (q) => {
-      const y = (
-        await q.query<{ id: number; name: string; semester: number; grades_status: string; grades_approved_at: string | null; approver: string | null }>(
-          `select y.id, y.name, y.semester, y.grades_status, y.grades_approved_at, u.full_name as approver
-             from academic_years y left join users u on u.id = y.grades_approved_by where y.is_active limit 1`,
-        )
-      ).rows[0]
-      const rows = (
-        await q.query<{ student_code: string; full_name: string; title: string; type: string; advisor: string | null; total: number | null; pre: string | null; hardcopy: string | null }>(
-          `select su.student_code, su.full_name, t.title, tt.name as type, adv.full_name as advisor, pt.total_points as total,
-                  p.pre_defense_result as pre, p.hardcopy_received_at::text as hardcopy
-             from project_members m join users su on su.id = m.student_id
-             join projects p on p.id = m.project_id join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type
-             left join users adv on adv.id = p.advisor_id left join v_project_totals pt on pt.project_id = p.id
-            where p.academic_year_id = $1 and p.status = 'approved'
-            order by su.full_name`,
-          [y.id],
-        )
-      ).rows
-      const ws = wb.addWorksheet('Дипломын дүн')
+      const { y, rows } = await registrarData(q)
+      // 1. Өдөрт импортлох хуудас (FR-DUN-06): код, овог, нэр, оноо, үсэг — зөвхөн дүн гарсан оюутан
+      const odor = wb.addWorksheet('Өдөр')
+      odor.addRow(['Оюутны код', 'Овог', 'Нэр', 'Оноо', 'Үсгэн дүн'])
+      for (const r of rows.filter((x) => x.final_score !== null)) {
+        const n = splitName(r.full_name)
+        odor.addRow([r.student_code, n.surname, n.given, r.final_score, r.letter])
+      }
+      styleSheet(odor, [14, 18, 20, 8, 10])
+
+      // 2. Дэлгэрэнгүй (тэнхимд үлдэх хувь)
+      const ws = wb.addWorksheet('Дэлгэрэнгүй')
       ws.addRow([`СЭЗИС, МСМ-ийн тэнхим · ${y.name} оны ${y.semester === 1 ? 'өвлийн' : 'хаврын'} төгсөлт · Дипломын төслийн дүн`])
-      ws.addRow([y.grades_status === 'approved' ? `Батласан: ${y.approver ?? ''}, ${String(y.grades_approved_at).slice(0, 10)}` : 'Төлөв: эрхлэгч хараахан батлаагүй (ноорог)'])
+      ws.addRow([`Батласан: ${y.approver ?? ''}, ${String(y.grades_approved_at).slice(0, 10)}`])
       ws.addRow([])
-      const header = ws.addRow(['№', 'Оюутны код', 'Овог, нэр', 'Сэдэв', 'Төрөл', 'Удирдагч', 'Нийт оноо', 'Үнэлгээ', 'Урьдчилсан хамгаалалт', 'Хавтас хувь'])
+      const header = ws.addRow(['№', 'Оюутны код', 'Овог, нэр', 'Сэдэв', 'Төрөл', 'Удирдагч', 'Нийт (T)', 'Тохируулга (Δ)', 'Эцсийн оноо', 'Үсгэн дүн', 'Төлөв', 'Хавтас хувь'])
       header.eachCell((c) => {
         c.fill = HEADER_FILL
         c.font = HEADER_FONT
         c.alignment = { vertical: 'middle', wrapText: true }
       })
       rows.forEach((r, i) =>
-        ws.addRow([i + 1, r.student_code, r.full_name, r.title, r.type, r.advisor ?? '', r.total ?? 0, r.pre === 'failed' ? 'F' : letterGrade(r.total), r.pre === 'passed' ? 'Тэнцсэн' : r.pre === 'failed' ? 'Тэнцээгүй (хойшилсон)' : '', r.hardcopy ? 'Хүлээн авсан' : '']),
+        ws.addRow([
+          i + 1,
+          r.student_code,
+          r.full_name,
+          r.title,
+          r.type,
+          r.advisor ?? '',
+          r.total ?? 0,
+          r.delta || null,
+          r.final_score,
+          r.letter ?? '',
+          r.postponed ? 'Хойшилсон' : (r.missing ?? 0) > 0 ? `${r.missing} үе шат дутуу` : 'Дүн гарсан',
+          r.hardcopy ? 'Хүлээн авсан' : '',
+        ]),
       )
-      ;[5, 14, 24, 48, 22, 20, 10, 9, 20, 13].forEach((w, i) => (ws.getColumn(i + 1).width = w))
+      ;[5, 14, 24, 48, 22, 20, 9, 11, 10, 9, 16, 13].forEach((w, i) => (ws.getColumn(i + 1).width = w))
       ws.getRow(1).font = { bold: true, size: 13 }
       return y.name
     })
@@ -276,6 +371,24 @@ export function reportsRouter(db: Database, config: Config): Router {
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Дипломын дүн ${yearName} (сургалтын алба).xlsx`)}`)
     res.setHeader('Cache-Control', 'private, no-store')
     res.send(Buffer.from(buffer as ArrayBuffer))
+  })
+
+  // Өдөрт импортлох CSV (UTF-8 BOM — Excel-д кирилл зөв нээгдэнэ, NFR-29)
+  r.get('/gradebook/registrar.csv', auth, requireRole('head', 'secretary'), async (req, res) => {
+    const { y, rows } = await asUser(db, req, registrarData)
+    const esc = (v: unknown) => {
+      const s = v === null || v === undefined ? '' : String(v)
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    }
+    const lines = [['Оюутны код', 'Овог', 'Нэр', 'Оноо', 'Үсгэн дүн']]
+    for (const r of rows.filter((x) => x.final_score !== null)) {
+      const n = splitName(r.full_name)
+      lines.push([r.student_code, n.surname, n.given, String(r.final_score), r.letter ?? ''])
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Өдөр ${y.name}.csv`)}`)
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send('\uFEFF' + lines.map((l) => l.map(esc).join(',')).join('\r\n'))
   })
 
   r.get('/gradebook/export.xlsx', auth, teachers, async (req, res) => {
@@ -309,16 +422,35 @@ export function reportsRouter(db: Database, config: Config): Router {
         )
       ).rows
       const pts = new Map(scores.map((s) => [`${s.project_id}:${s.milestone_id}`, s.points]))
+      const grades = (
+        await q.query<{ project_id: number; student_code: string; delta: number; final_score: number | null; letter: string | null }>(
+          `select g.project_id, su.student_code, g.delta, g.final_score, g.letter from v_student_grades g join users su on su.id = g.student_id where g.academic_year_id = $1`,
+          [year.id],
+        )
+      ).rows
+      const gradeOf = new Map(grades.map((g) => [`${g.project_id}:${g.student_code}`, g]))
 
       // 1. Нэгтгэл — оюутан бүр нэг мөр
       const sum = wb.addWorksheet('Нэгтгэл')
-      sum.addRow(['Оюутны код', 'Овог, нэр', 'Сэдэв', 'Төрөл', 'Удирдагч', ...ms.map((m) => `${m.name} (${m.max_score})`), 'Нийт (100)'])
+      sum.addRow(['Оюутны код', 'Овог, нэр', 'Сэдэв', 'Төрөл', 'Удирдагч', ...ms.map((m) => `${m.name} (${m.max_score})`), 'Нийт (100)', 'Тохируулга', 'Эцсийн оноо', 'Үсгэн дүн'])
       for (const p of projects) {
         for (const m of members.filter((x) => x.project_id === p.id)) {
-          sum.addRow([m.student_code, m.full_name, p.title, p.thesis_type_name, p.advisor_name ?? '', ...ms.map((x) => pts.get(`${p.id}:${x.id}`) ?? null), p.total_points ?? 0])
+          const g = gradeOf.get(`${p.id}:${m.student_code}`)
+          sum.addRow([
+            m.student_code,
+            m.full_name,
+            p.title,
+            p.thesis_type_name,
+            p.advisor_name ?? '',
+            ...ms.map((x) => pts.get(`${p.id}:${x.id}`) ?? null),
+            p.total_points ?? 0,
+            g?.delta || null,
+            g?.final_score ?? null,
+            g?.letter ?? '',
+          ])
         }
       }
-      styleSheet(sum, [14, 22, 48, 22, 20, ...ms.map(() => 13), 12])
+      styleSheet(sum, [14, 22, 48, 22, 20, ...ms.map(() => 13), 12, 11, 11, 9])
       sum.getColumn(6 + ms.length).font = { bold: true }
 
       // 2. Үзлэг бүрийн шалгуурын оноо (үнэлэгч тус бүр)

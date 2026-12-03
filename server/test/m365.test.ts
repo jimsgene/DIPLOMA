@@ -89,9 +89,9 @@ after(async () => {
 
 describe('Microsoft 365-аар нэвтрэх', () => {
   test('идэвхтэй эсэх', async () => {
-    assert.deepEqual((await request(app).get('/api/auth/providers')).body, { microsoft: true })
+    assert.deepEqual((await request(app).get('/api/auth/providers')).body, { microsoft: true, password_reset: false })
     const off = createApp({ db, config: loadConfig({ JWT_SECRET: 'test-secret-0123456789-abcdefghijklmnop' }) })
-    assert.deepEqual((await request(off).get('/api/auth/providers')).body, { microsoft: false })
+    assert.deepEqual((await request(off).get('/api/auth/providers')).body, { microsoft: false, password_reset: false })
     const r = await request(off).get('/api/auth/microsoft/start')
     assert.equal(r.status, 302)
     assert.match(r.headers.location, /#ms_error=disabled$/)

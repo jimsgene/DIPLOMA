@@ -20,6 +20,8 @@ const milestonePatch = z
     instructions: text(8000),
     max_score: z.number().positive().max(100),
     room: text(100).nullable(),
+    // A-1: квор — NULL бол анхдагч (эцсийн хамгаалалт 3, шүүмж 1, бусад 2)
+    quorum: z.number().int().min(1).max(10).nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: 'Өөрчлөх талбар алга.' })
@@ -50,13 +52,25 @@ export function adminRouter(db: Database, config: Config): Router {
     const u = req.user!
     const data = await asUser(db, req, async (q) => {
       const year = await activeYear(q)
-      const milestones = await q.query(`select id, code, name, sort_order, max_score from milestones where academic_year_id = $1 order by sort_order`, [year.id])
+      const milestones = await q.query(
+        `select id, code, name, sort_order, max_score, milestone_quorum(code, quorum) as quorum from milestones where academic_year_id = $1 order by sort_order`,
+        [year.id],
+      )
+      const settings = await q.query(
+        `select grades_status, adjust_max::float as adjust_max, divergence_delta::float as divergence_delta, admit_threshold::float as admit_threshold, letter_scale from academic_years where id = $1`,
+        [year.id],
+      )
       const projects = await q.query(
         `select p.id, t.title, tt.name as thesis_type_name, adv.full_name as advisor_name,
-                (select json_agg(json_build_object('full_name', su.full_name, 'student_code', su.student_code) order by m.is_leader desc)
-                   from project_members m join users su on su.id = m.student_id where m.project_id = p.id) as members,
-                pt.total_points, pt.max_points, pt.missing_count,
-                (select json_object_agg(v.milestone_id, json_build_object('points', v.points, 'evaluator_count', v.evaluator_count))
+                (select json_agg(json_build_object('id', su.id, 'full_name', su.full_name, 'student_code', su.student_code,
+                                                   'final_score', g.final_score, 'letter', g.letter, 'delta', g.delta, 'delta_reason', g.delta_reason,
+                                                   'postponed', g.postponed) order by m.is_leader desc)
+                   from project_members m join users su on su.id = m.student_id
+                   left join v_student_grades g on g.project_id = p.id and g.student_id = m.student_id
+                  where m.project_id = p.id) as members,
+                pt.total_points, pt.max_points, pt.missing_count, p.pre_defense_result,
+                (select json_object_agg(v.milestone_id, json_build_object('points', v.points, 'evaluator_count', v.evaluator_count,
+                                                                          'quorum', v.quorum, 'status', v.status, 'spread', v.spread))
                    from v_milestone_scores v where v.project_id = p.id) as scores
            from projects p join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type
            left join users adv on adv.id = p.advisor_id
@@ -65,9 +79,34 @@ export function adminRouter(db: Database, config: Config): Router {
           order by t.title`,
         [year.id, u.id, u.role],
       )
-      return { year, milestones: milestones.rows, projects: projects.rows }
+      return { year: { ...year, ...settings.rows[0] }, milestones: milestones.rows, projects: projects.rows }
     })
     res.json(data)
+  })
+
+  // Дүнгийн тохируулга Δ (FR-DUN-03): зөвхөн эрхлэгч, шалтгаантай, Δmax-аас хэтрэхгүй; 0 бол устгана
+  r.put('/gradebook/adjustments', auth, requireRole('head'), async (req, res) => {
+    const v = z
+      .object({
+        project_id: z.number().int().positive(),
+        student_id: z.number().int().positive(),
+        delta: z.number().min(-20).max(20).multipleOf(0.5, { error: 'Тохируулга 0.5-ын алхамтай.' }),
+        reason: z.string().trim().max(1000).default(''),
+      })
+      .refine((x) => x.delta === 0 || x.reason.length >= 5, { error: 'Тохируулгын шалтгааныг бичнэ үү.', path: ['reason'] })
+      .parse(req.body)
+    await asUser(db, req, async (q) => {
+      if (v.delta === 0) {
+        await q.query(`delete from grade_adjustments where project_id = $1 and student_id = $2`, [v.project_id, v.student_id])
+        return
+      }
+      await q.query(
+        `insert into grade_adjustments (project_id, student_id, delta, reason, created_by) values ($1, $2, $3, $4, $5)
+         on conflict (project_id, student_id) do update set delta = excluded.delta, reason = excluded.reason, created_by = excluded.created_by`,
+        [v.project_id, v.student_id, v.delta, v.reason, req.user!.id],
+      )
+    })
+    res.status(204).end()
   })
 
   // Үнэлэгч тус бүрийн дэлгэрэнгүй (Excel-ийн «багш бүрийн оноо» хуудас)
@@ -101,7 +140,7 @@ export function adminRouter(db: Database, config: Config): Router {
         await q.query(
           `select a.id, a.table_name, a.action, a.created_at, a.old_data, a.new_data, u.full_name as actor_name
              from audit_log a left join users u on u.id = a.actor_id
-            where a.table_name in ('evaluations', 'evaluation_scores', 'reviews', 'projects', 'submissions')
+            where a.table_name in ('evaluations', 'evaluation_scores', 'reviews', 'projects', 'submissions', 'grade_adjustments', 'academic_years')
             order by a.created_at desc limit 200`,
         )
       ).rows,
@@ -114,7 +153,7 @@ export function adminRouter(db: Database, config: Config): Router {
     const data = await asUser(db, req, async (q) => {
       const year = await activeYear(q)
       const ms = await q.query(
-        `select m.id, m.code, m.name, m.sort_order, m.max_score, m.start_date, m.due_date, m.room, m.is_open, m.instructions,
+        `select m.id, m.code, m.name, m.sort_order, m.max_score, m.start_date, m.due_date, m.room, m.is_open, m.instructions, m.quorum, milestone_quorum(m.code, m.quorum) as effective_quorum,
                 coalesce((select json_agg(json_build_object('id', c.id, 'thesis_type', c.thesis_type, 'name', c.name,
                            'description', c.description, 'max_score', c.max_score, 'sort_order', c.sort_order) order by c.thesis_type, c.sort_order)
                             from criteria c where c.milestone_id = m.id), '[]'::json) as criteria,

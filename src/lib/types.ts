@@ -46,6 +46,14 @@ export interface Milestone {
   due_date: string | null
   is_open: boolean
   instructions: string
+  /** NULL бол анхдагч (эцсийн хамгаалалт 3, шүүмж 1, бусад 2) */
+  quorum?: number | null
+  effective_quorum?: number
+}
+
+export interface LetterStep {
+  min: number
+  letter: string
 }
 
 export interface Meta {
@@ -64,6 +72,13 @@ export interface Meta {
     grades_approved_by_name: string | null
     secretary_id: number | null
     secretary_name: string | null
+    // Дүнгийн тохиргоо (SRS FR-TOH-06)
+    admit_threshold: number
+    divergence_delta: number
+    adjust_max: number
+    advisor_load_max: number
+    letter_scale: LetterStep[]
+    workload_rates: Record<string, number>
   } | null
   thesis_types: ThesisType[]
   advisors: { id: number; full_name: string; position: string | null; role: AppRole }[]
@@ -345,7 +360,18 @@ export interface ProjectPlan {
   decided_at: string | null
 }
 
+/** A-4: урьдчилсан хамгаалалтын системийн санал */
+export interface PreDefenseSuggestion {
+  u: number
+  w: number
+  p: number
+  threshold: number
+  complete: boolean
+  suggestion: 'passed' | 'failed'
+}
+
 export interface ScheduleRow {
+  suggestion?: PreDefenseSuggestion | null
   project_id: number
   title: string
   advisor_name: string | null
